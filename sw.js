@@ -1,6 +1,6 @@
 // Caches the app shell so LarpTrader opens instantly and offline. Price APIs are never cached.
-const V = 'larptrader-shell-v6';
-const SHELL = ['./', './index.html', './engine.js', './config.js', './lwc.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const V = 'larptrader-shell-v7';
+const SHELL = ['./', './index.html', './engine.js', './config.js', './lwc.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './fonts/pt-sans-narrow-latin-400.woff2', './fonts/pt-sans-narrow-latin-700.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

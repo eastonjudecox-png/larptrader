@@ -14,8 +14,12 @@
 <link rel="icon" href="./icon-180.png">
 <title>LarpTrader</title>
 <style>
+@font-face{font-family:"PT Sans Narrow";src:url("fonts/pt-sans-narrow-latin-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"PT Sans Narrow";src:url("fonts/pt-sans-narrow-latin-700.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
 :root{
-  --blue:#007aff;--red:#ff3b30;--green:#34c759;
+  --font-ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;
+  --font-cond:"PT Sans Narrow","Roboto Condensed",sans-serif;
+  --blue:#007aff;--red:#ff3b30;--green:#34c759;--teal:#26A69A;--coral:#D04834;
   --gray:#8e8e93;--line:rgba(60,60,67,.29);--bg:#fff;--bg2:#f2f2f7;
   --txt:#000;--header:rgba(255,255,255,.94);--nav:rgba(249,249,249,.94);
   --card:#fff;--seg:#fff;--search:#e5e5ea;--chart-txt:#333;--grid:#f0f0f0;
@@ -28,12 +32,15 @@ html.dark{--header-ico:#ebebf5;
   color-scheme:dark;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;font-size:15px}
+html,body{margin:0;height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--txt);font-family:var(--font-ui);font-size:15px}
+.cond,.ht-pnl,.pos .t b,.pos .t .side,.pos .pl,.q .sym b,.q .px .big,.obig,.obig .p,.oclick .px,#symtag b{
+  font-family:var(--font-cond);font-weight:700;letter-spacing:0;font-synthesis:none
+}
 header{position:sticky;top:0;z-index:5;background:var(--header);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);padding:calc(env(safe-area-inset-top) + 4px) 8px 6px;border-bottom:.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;min-height:calc(env(safe-area-inset-top) + 44px)}
 header.trade-hd .ht-name{display:none}
 header .htitle{flex:1;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;pointer-events:none}
 header .ht-name{font-size:17px;font-weight:600;margin:0;letter-spacing:-.3px;line-height:1.15;color:var(--txt)}
-header .ht-pnl{display:none;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.4px;line-height:1.2}
+header .ht-pnl{display:none;font-family:var(--font-cond);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0;line-height:1.15}
 header.trade-hd .ht-pnl{display:block}
 header.charts-hd{display:none}
 header .side{min-width:44px;color:#3c3c43;font-size:17px;font-weight:400;display:flex;align-items:center;gap:6px;min-height:32px}
@@ -52,6 +59,7 @@ nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--nav);backd
 nav button{flex:1;background:none;border:0;padding:2px 0 1px;color:#8e8e93;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:500;letter-spacing:-.1px}
 nav button svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button svg.filled{fill:currentColor;stroke:none}
+nav button svg rect.fill{fill:currentColor;stroke:none}
 nav button.on{color:var(--blue)}
 .qsearch{margin:8px 16px 6px;background:var(--search);border-radius:10px;display:flex;align-items:center;padding:7px 10px;gap:6px}
 .qsearch svg{width:15px;height:15px;stroke:var(--gray);fill:none;stroke-width:2;stroke-linecap:round;flex:none}
@@ -65,9 +73,9 @@ nav button.on{color:var(--blue)}
 .q .sym small{color:var(--gray);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
 .q .px{width:108px;text-align:right;flex:none}
 .q .px .big{font-variant-numeric:tabular-nums;letter-spacing:-.3px;line-height:1.1;white-space:nowrap}
-.q .px .fig{font-size:16px;font-weight:500}
-.q .px .pips{font-size:22px;font-weight:600;letter-spacing:-.8px}
-.q .px .pip{font-size:11px;font-weight:700;position:relative;top:-8px;margin-left:.5px;line-height:1}
+.q .px .fig{font-size:16px;font-weight:700}
+.q .px .pips{font-size:24px;font-weight:700;letter-spacing:0}
+.q .px .pip{font-size:12px;font-weight:700;position:relative;top:-9px;margin-left:.5px;line-height:1}
 .sprico{display:inline-block;width:8px;height:9px;margin:0 3px -1px 3px;vertical-align:middle;opacity:.7}
 .sprico path{stroke:currentColor;stroke-width:1.4;fill:none}
 .q .px small{display:block;color:var(--gray);font-size:11px;font-variant-numeric:tabular-nums;margin-top:1px}
@@ -87,10 +95,10 @@ nav button.on{color:var(--blue)}
 .pos{position:relative;padding:9px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
 .pos .body{padding-right:120px}
 .pos .t{display:flex;align-items:baseline;gap:6px}
-.pos .t b{font-size:16px;font-weight:700;letter-spacing:-.2px}
-.pos .t .side{font-size:15px;font-weight:700;letter-spacing:-.2px}
+.pos .t b{font-size:17px;font-weight:700;letter-spacing:0}
+.pos .t .side{font-size:16px;font-weight:700;letter-spacing:0}
 .pos .s{color:var(--gray);font-size:13px;margin-top:1px;font-variant-numeric:tabular-nums}
-.pos .pl{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.pos .pl{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-family:var(--font-cond);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}
 .pos .acts{display:none;margin-top:8px;flex-direction:column;gap:8px}
 .pos.open .acts{display:flex}
 .btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;color:#fff;background:var(--blue)}
@@ -110,14 +118,16 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
 .ctools .cicons{display:flex;align-items:center;gap:2px}
 .ctools button{border:0;background:transparent;color:var(--txt);border-radius:0;padding:7px 10px;font-size:17px;font-weight:600;min-height:36px;display:flex;align-items:center}
 .ctools button.on{color:var(--blue)}
-.ctools button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ctools button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ctools button#btn-ch-order svg{stroke:none;width:26px;height:22px}
+#symtag b{font-family:var(--font-cond);font-weight:700}
 #btn-tf{font-size:17px;font-weight:500;color:var(--txt);min-width:44px}
 .oclick{display:flex;align-items:stretch;background:#e8e8ed}
 .oclick .sell,.oclick .buy{flex:1;border:0;color:#fff;padding:6px 8px 5px;font-weight:700;font-size:11px;letter-spacing:.4px;text-align:center}
-.oclick .sell{background:#e5533d}.oclick .buy{background:#e5533d}
+.oclick .sell,.oclick .buy{background:var(--coral)}
 .oclick .buy.blue{background:var(--blue)}
-.oclick .px{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.3px;line-height:1.1}
-.oclick .px .fig{font-size:14px}.oclick .px .pips{font-size:20px}.oclick .px .pip{font-size:11px;top:-6px}
+.oclick .px{display:block;font-family:var(--font-cond);font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0;line-height:1.05;margin-top:1px}
+.oclick .px .fig{font-size:15px;font-weight:700}.oclick .px .pips{font-size:26px;font-weight:700}.oclick .px .pip{font-size:12px;font-weight:700;top:-8px}
 .oclick .ovol{width:96px;flex:none;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;background:#f2f2f7;color:var(--txt)}
 html.dark .oclick .ovol{background:#2c2c2e}
 .oclick .ovol button{border:0;background:none;color:var(--txt);font-size:14px;padding:4px 6px;line-height:1}
@@ -151,12 +161,12 @@ html.dark .oclick .ovol{background:#2c2c2e}
 .slrow input.dev{color:var(--gray)}
 .obig{display:flex;justify-content:space-around;padding:18px 8px 10px;background:var(--card)}
 .obig .p{font-variant-numeric:tabular-nums;color:var(--red);text-align:center}
-.obig .fig{font-size:28px;font-weight:500}
-.obig .pips{font-size:40px;font-weight:600;letter-spacing:-1px}
-.obig .pip{font-size:18px;font-weight:700;position:relative;top:-14px;margin-left:1px}
+.obig .fig{font-size:28px;font-weight:700}
+.obig .pips{font-size:44px;font-weight:700;letter-spacing:0}
+.obig .pip{font-size:18px;font-weight:700;position:relative;top:-16px;margin-left:1px}
 .osides{display:flex;gap:0}
 .osides button{flex:1;border:0;color:#fff;font-size:18px;font-weight:600;padding:14px 8px}
-#btn-sell{background:#e5533d}#btn-buy{background:#3b82f6}
+#btn-sell{background:var(--coral)}#btn-buy{background:#3b82f6}
 .obanner{display:none;background:#f5a623;color:#fff;text-align:center;padding:10px 14px;font-size:14px;line-height:1.35}
 .obanner.on{display:block}
 .sheet > .note{display:none}
@@ -221,19 +231,19 @@ html.dark .oclick .ovol{background:#2c2c2e}
     <div class="ctools">
       <button type="button" id="btn-tf" onclick="toggleTfMenu()">H1</button>
       <div class="cicons">
-        <button type="button" id="btn-xhair" onclick="toggleXhair()" title="Crosshair"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2.2"/></svg></button>
-        <button type="button" id="btn-ind" onclick="toast('Indicators: MACD is on the chart.')" title="Indicators" style="font-family:Georgia,serif;font-style:italic;font-size:22px;font-weight:500;padding:4px 10px">f</button>
-        <button type="button" id="btn-obj" onclick="toast('Drawing objects aren\'t in this version.')" title="Objects"><svg viewBox="0 0 24 24"><path d="M4 18L14 6"/><circle cx="16.5" cy="4.8" r="2.2"/><path d="M15 9l5 8"/></svg></button>
+        <button type="button" id="btn-xhair" onclick="toggleXhair()" title="Crosshair"><svg viewBox="0 0 24 24"><path d="M12 3.2v6.2M12 14.6v6.2M3.2 12h6.2M14.6 12h6.2"/></svg></button>
+        <button type="button" id="btn-ind" onclick="toast('Indicators: MACD is on the chart.')" title="Indicators" style="font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:22px;font-weight:500;padding:4px 10px">f</button>
+        <button type="button" id="btn-obj" onclick="toast('Drawing objects aren\'t in this version.')" title="Objects"><svg viewBox="0 0 24 24"><rect x="5" y="3.8" width="11.4" height="11.4" rx="1.5"/><path d="M11.2 15.2h6.2l-3.1 5.4z"/></svg></button>
       </div>
-      <button type="button" id="btn-ch-order" onclick="openOrder(curSym,null)" title="New order"><svg viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6z"/><path d="M15 3v5h5"/><path d="M10 13h6M13 10v6"/></svg></button>
+      <button type="button" id="btn-ch-order" onclick="openOrder(curSym,null)" title="New order"><svg viewBox="0 0 28 20" aria-hidden="true"><rect x="1" y="3" width="13" height="14" rx="3" fill="#D04834"/><rect x="14" y="3" width="13" height="14" rx="3" fill="#3B82F6"/><rect x="13" y="3" width="2" height="14" fill="#3B82F6"/><rect x="13" y="3" width="1" height="14" fill="#D04834"/></svg></button>
     </div>
     <div class="pills" id="tfpills" style="display:none"></div>
     <div class="oclick">
       <button type="button" class="sell" onclick="openOrder(curSym,'sell')">SELL<span class="px" id="cbid">-</span></button>
       <div class="ovol">
-        <button type="button" onclick="stepChartLots(-0.01)">⌄</button>
+        <button type="button" onclick="stepChartLots(-0.01)">▼</button>
         <div id="cvol">0.01</div>
-        <button type="button" onclick="stepChartLots(0.01)">⌃</button>
+        <button type="button" onclick="stepChartLots(0.01)">▲</button>
       </div>
       <button type="button" class="buy" onclick="openOrder(curSym,'buy')">BUY<span class="px" id="cask">-</span></button>
     </div>
@@ -265,10 +275,10 @@ html.dark .oclick .ovol{background:#2c2c2e}
   <section class="tab" id="t-settings"><div id="settings"></div></section>
 </main>
 <nav id="nav">
-  <button data-t="quotes" class="on"><svg viewBox="0 0 24 24"><path d="M7.5 4.2v12.5"/><path d="M4.8 13.6L7.5 17.2 10.2 13.6"/><path d="M16.5 19.8V7.3"/><path d="M19.2 10.4L16.5 6.8 13.8 10.4"/></svg>Quotes</button>
-  <button data-t="charts"><svg viewBox="0 0 24 24"><path d="M6 3.2v2.6M6 17.8V21"/><rect x="4.4" y="5.8" width="3.2" height="12" rx="0.3"/><path d="M12 2.4v4.2M12 15.6V21"/><rect x="10.4" y="6.6" width="3.2" height="9" rx="0.3"/><path d="M18 4.2v3.4M18 16.8V21"/><rect x="16.4" y="7.6" width="3.2" height="9.2" rx="0.3"/></svg>Chart</button>
-  <button data-t="trade"><svg viewBox="0 0 24 24"><path d="M2.8 16.6l5.2-7.4 3.7 5.1L16.4 5.2 21.2 12.2"/></svg>Trade</button>
-  <button data-t="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.1"/><path d="M12 7.6V12.1l3.3 1.9"/></svg>History</button>
+  <button data-t="quotes" class="on"><svg viewBox="0 0 24 24"><path d="M8 3.8v13"/><path d="M5 13.8l3 4.2 3-4.2"/><path d="M16 20.2V7.2"/><path d="M19 10.2l-3-4.2-3 4.2"/></svg>Quotes</button>
+  <button data-t="charts"><svg viewBox="0 0 24 24"><path d="M6 3.4v2.4M6 17.6V20.8"/><rect x="4.5" y="5.8" width="3" height="11.8" rx="0.4" class="fill"/><path d="M12 2.6v4M12 15.4V20.8"/><rect x="10.5" y="6.6" width="3" height="8.8" rx="0.4" class="fill"/><path d="M18 4.4v3.2M18 16.6V20.8"/><rect x="16.5" y="7.6" width="3" height="9" rx="0.4" class="fill"/></svg>Chart</button>
+  <button data-t="trade"><svg viewBox="0 0 24 24"><rect x="3.6" y="4.2" width="16.8" height="15.6" rx="2.2"/><path d="M6.4 15.4l3.3-5.2 2.6 3.5 3.8-6.4 2.5 3.2"/></svg>Trade</button>
+  <button data-t="history"><svg viewBox="0 0 24 24"><circle cx="13" cy="13" r="7"/><path d="M13 9.2V13l2.8 1.6"/><path d="M8.2 5.2a9 9 0 0 0-4 7.2"/><path d="M4.2 8.6l.2 4.2 3.4-2.2"/></svg>History</button>
   <button data-t="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.5 14.2a1.6 1.6 0 0 0 .3 1.7l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.7-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.7.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.7 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.7.3H8.8a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.7-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.7V9.2a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.4 1z"/></svg>Settings</button>
 </nav>
 
@@ -365,8 +375,8 @@ function applyTheme(){
   const dark = prefs.theme==='dark';
   document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : '#ffffff';
   document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').content = dark ? 'black-translucent' : 'default';
-  const opts = {layout:{background:{color:dark?'#000':'#fff'}, textColor:dark?'#ddd':'#333'},
-    grid:{vertLines:{color:dark?'#222':'#eee',style:2},horzLines:{color:dark?'#222':'#ddd',style:2}},
+  const opts = {layout:{background:{color:dark?'#000':'#fff'}, textColor:dark?'#ddd':'#555', fontFamily:'-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif', fontSize:10},
+    grid:{vertLines:{color:dark?'#222':'#ececec',style:1},horzLines:{color:dark?'#222':'#ececec',style:1}},
     rightPriceScale:{borderColor:dark?'#333':'#ddd'}, timeScale:{borderColor:dark?'#333':'#ddd'}};
   if (chart) chart.applyOptions(opts);
   if (macdChart) macdChart.applyOptions(opts);
@@ -656,7 +666,7 @@ function openPeriodMenu(){
 const TFS = ['M1','M5','M15','M30','H1','H4','D1','W1','MN'];
 const CANDLE_OPTS = () => {
   const anim = (window.LightweightCharts && LightweightCharts.LastPriceAnimationMode && LightweightCharts.LastPriceAnimationMode.Continuous) || 1;
-  return {upColor:'#2bb673',borderUpColor:'#2bb673',wickUpColor:'#2bb673',downColor:'#e5533d',borderDownColor:'#e5533d',wickDownColor:'#e5533d', lastPriceAnimation: anim};
+  return {upColor:'#26A69A',borderUpColor:'#26A69A',wickUpColor:'#26A69A',downColor:'#D04834',borderDownColor:'#D04834',wickDownColor:'#D04834', lastPriceAnimation: anim};
 };
 function pills(){
   if ($('btn-tf')) $('btn-tf').textContent = curTf;
@@ -692,13 +702,21 @@ function macdOf(closes, fast=12, slow=26, sig=9){
 function ensureChart(){
   if (chart) return;
   const dark = prefs.theme==='dark';
-  const LS = (window.LightweightCharts && LightweightCharts.LineStyle) ? LightweightCharts.LineStyle.Dashed : 2;
-  chart = LightweightCharts.createChart($('chart'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#333'},
-    grid:{vertLines:{color:dark?'#222':'#eee',style:LS},horzLines:{color:dark?'#222':'#ddd',style:LS}},
+  const LS = (window.LightweightCharts && LightweightCharts.LineStyle) ? LightweightCharts.LineStyle.Dotted : 1;
+  const LD = (window.LightweightCharts && LightweightCharts.LineStyle) ? LightweightCharts.LineStyle.Dashed : 2;
+  const tickFmt = t => {
+    const d = new Date((typeof t==='number'?t:t.timestamp||t)*1000);
+    const mon = d.toLocaleString('en-GB',{month:'short'});
+    const hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0');
+    return d.getDate() + ' ' + mon + ' ' + hh + ':' + mm;
+  };
+  const fontFam = '-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif';
+  chart = LightweightCharts.createChart($('chart'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#555', fontFamily:fontFam, fontSize:10},
+    grid:{vertLines:{color:dark?'#222':'#ececec',style:LS},horzLines:{color:dark?'#222':'#ececec',style:LS}},
     crosshair:{mode: LightweightCharts.CrosshairMode ? LightweightCharts.CrosshairMode.Magnet : 1},
     rightPriceScale:{borderColor:dark?'#333':'#ddd', scaleMargins:{top:0.08,bottom:0.08}, autoScale:true},
-    timeScale:{borderColor:dark?'#333':'#ddd', visible:false, timeVisible:true},
-    localization:{timeFormatter:t=>new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}});
+    timeScale:{borderColor:dark?'#333':'#ddd', visible:false, timeVisible:true, tickMarkFormatter:tickFmt},
+    localization:{timeFormatter:tickFmt, locale:'en-GB'}});
   new ResizeObserver(() => chart && chart.applyOptions({width:$('chart').clientWidth, height:$('chart').clientHeight})).observe($('chart'));
   chart.subscribeCrosshairMove(param => {
     const el = $('crosshair-info');
@@ -711,14 +729,14 @@ function ensureChart(){
     el.textContent = `${new Date(param.time*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}  O ${Number(v.open).toFixed(d)}  H ${Number(v.high).toFixed(d)}  L ${Number(v.low).toFixed(d)}  C ${Number(v.close).toFixed(d)}`;
   });
   if ($('macd') && !macdChart){
-    macdChart = LightweightCharts.createChart($('macd'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#333'},
-      grid:{vertLines:{color:dark?'#222':'#eee',style:LS},horzLines:{color:dark?'#222':'#ddd',style:LS}},
+    macdChart = LightweightCharts.createChart($('macd'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#555', fontFamily:fontFam, fontSize:10},
+      grid:{vertLines:{color:dark?'#222':'#ececec',style:LS},horzLines:{color:dark?'#222':'#ececec',style:LS}},
       rightPriceScale:{borderColor:dark?'#333':'#ddd', scaleMargins:{top:0.12,bottom:0.08}, autoScale:true},
-      timeScale:{borderColor:dark?'#333':'#ddd', timeVisible:true, secondsVisible:false},
-      localization:{timeFormatter:t=>new Date(t*1000).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}});
+      timeScale:{borderColor:dark?'#333':'#ddd', timeVisible:true, secondsVisible:false, tickMarkFormatter:tickFmt},
+      localization:{timeFormatter:tickFmt, locale:'en-GB'}});
     macdHist = macdChart.addHistogramSeries({priceLineVisible:false, lastValueVisible:false});
-    macdLine = macdChart.addLineSeries({color:'#666', lineWidth:1, priceLineVisible:false, lastValueVisible:false});
-    macdSig = macdChart.addLineSeries({color:'#e5533d', lineWidth:1, lineStyle:LS, priceLineVisible:false, lastValueVisible:true});
+    macdLine = null;
+    macdSig = macdChart.addLineSeries({color:'#D04834', lineWidth:1, lineStyle:LD, priceLineVisible:false, lastValueVisible:false});
     new ResizeObserver(() => macdChart && macdChart.applyOptions({width:$('macd').clientWidth, height:$('macd').clientHeight})).observe($('macd'));
     const sync = (src, dst) => src.timeScale().subscribeVisibleLogicalRangeChange(r => {
       if (macdSyncing || !r) return;
@@ -733,7 +751,7 @@ function ensureChart(){
 }
 function makeSeries(){
   if (series && chart) { try { chart.removeSeries(series); } catch(e){} }
-  series = chart.addCandlestickSeries({...CANDLE_OPTS(), lastValueVisible:true, priceLineVisible:true, priceLineColor:'#2bb673', priceLineWidth:1, priceLineStyle:2});
+  series = chart.addCandlestickSeries({...CANDLE_OPTS(), lastValueVisible:true, priceLineVisible:true, priceLineColor:'#26A69A', priceLineWidth:1, priceLineStyle:2});
   bidLine = askLine = null;
 }
 function snapToPrice(candles){
@@ -758,9 +776,10 @@ function applyCandleData(r, snap){
   (series._lines||[]).forEach(l => { try { series.removePriceLine(l); } catch(e){} }); series._lines = [];
   if (S) S.positions.filter(p=>p.symbol===curSym).forEach(p => {
     const lots = (p.lots % 1 === 0) ? p.lots.toFixed(0) : p.lots.toFixed(2);
-    const col = p.side==='buy' ? '#1a56c9' : '#c0392b';
-    series._lines.push(series.createPriceLine({price:p.open_price,color:col,lineWidth:1,lineStyle:2,title:`${p.side.toUpperCase()} ${lots}`}));
+    const col = p.side==='buy' ? '#3B7DDD' : '#D04834';
+    series._lines.push(series.createPriceLine({price:p.open_price,color:col,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:`${p.side.toUpperCase()} ${lots}`}));
   });
+  setTradeMarkers(r.candles || []);
   updateMacd(r.candles || []);
   if (snap) snapToPrice(r.candles);
   lastChartKey = curSym+curTf;
@@ -770,11 +789,41 @@ function applyCandleData(r, snap){
   updateOhlc();
   chartTick();
 }
+function snapTime(t, candles){
+  if (!candles || !candles.length) return t;
+  let best=candles[0].time, bd=Math.abs(candles[0].time-t);
+  for (const c of candles){ const d=Math.abs(c.time-t); if (d<bd){ bd=d; best=c.time; } }
+  return best;
+}
+function setTradeMarkers(candles){
+  if (!series || !S) return;
+  const toT = iso => {
+    if (!iso) return null;
+    const t = Math.floor(new Date(String(iso).replace(' ','T')).getTime()/1000);
+    if (!isFinite(t)) return null;
+    const sec = TFSEC[curTf] || 3600;
+    return t - ((t % sec) + sec) % sec;
+  };
+  const marks = [];
+  const add = (iso, side, open) => {
+    const t0 = toT(iso); if (t0==null) return;
+    const t = snapTime(t0, candles);
+    const buy = side==='buy';
+    if (open) marks.push({time:t, position: buy?'belowBar':'aboveBar', color: buy?'#3B7DDD':'#D04834', shape: buy?'arrowUp':'arrowDown'});
+    else marks.push({time:t, position: buy?'aboveBar':'belowBar', color: buy?'#D04834':'#3B7DDD', shape: buy?'arrowDown':'arrowUp'});
+  };
+  (S.positions||[]).filter(p=>p.symbol===curSym).forEach(p => add(p.open_time, p.side, true));
+  (S.history||[]).filter(p=>p.symbol===curSym).forEach(p => {
+    add(p.open_time, p.side, true);
+    if (p.close_time) add(p.close_time, p.side, false);
+  });
+  try { series.setMarkers(marks); } catch(e){}
+}
 function updateMacd(candles){
   if (!macdHist || !candles || !candles.length) return;
   const closes = candles.map(c => c.close);
   const m = macdOf(closes);
-  const hist = m.hist.map((v,i) => ({time:candles[i].time, value:v, color: v>=0 ? '#b0b4b8' : '#9aa0a6'}));
+  const hist = m.hist.map((v,i) => ({time:candles[i].time, value:v, color:'#b0b4b8'}));
   macdHist.setData(hist);
   if (macdLine) macdLine.setData(m.line.map((v,i) => ({time:candles[i].time, value:v})));
   if (macdSig) macdSig.setData(m.signal.map((v,i) => ({time:candles[i].time, value:v})));
