@@ -26,6 +26,8 @@ jobs:
           base64 -d icon-192.b64 > _site/icon-192.png
           base64 -d icon-512.b64 > _site/icon-512.png
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
