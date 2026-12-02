@@ -25,6 +25,9 @@ jobs:
           base64 -d icon-180.b64 > _site/icon-180.png
           base64 -d icon-192.b64 > _site/icon-192.png
           base64 -d icon-512.b64 > _site/icon-512.png
+          base64 -d icon-512-maskable.b64 > _site/icon-512-maskable.png
+          base64 -d favicon-32.b64 > _site/favicon-32.png
+          base64 -d favicon-16.b64 > _site/favicon-16.png
           base64 -d fonts/pt-sans-narrow-latin-400.woff2.b64 > _site/fonts/pt-sans-narrow-latin-400.woff2
           base64 -d fonts/pt-sans-narrow-latin-700.woff2.b64 > _site/fonts/pt-sans-narrow-latin-700.woff2
           cp fonts/OFL.txt _site/fonts/
