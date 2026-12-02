@@ -7,13 +7,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="MT5">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#1A73E8">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" href="./icon-180.png">
-<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
-<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png">
-<link rel="shortcut icon" href="./favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon-v2.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon-v2.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32-v2.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16-v2.png">
+<link rel="shortcut icon" href="./favicon-32-v2.png">
 <title>MT5</title>
 <style>
 @font-face{font-family:"PT Sans Narrow";src:url("fonts/pt-sans-narrow-latin-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
@@ -360,7 +360,7 @@ html.dark .oclick .ovol{background:#2c2c2e}
 
 <div class="toast" id="toast"></div><div class="conn" id="conn">reconnecting…</div>
 <div id="lock">
-  <img src="./icon-180.png" alt="">
+  <img src="./apple-touch-icon-v2.png" alt="">
   <h2>MT5</h2>
   <p>Enter your passcode</p>
   <input id="lockpin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••">
@@ -382,7 +382,7 @@ function savePrefs(){ try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)
 function applyTheme(){
   document.documentElement.classList.toggle('dark', prefs.theme==='dark');
   const dark = prefs.theme==='dark';
-  document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : '#ffffff';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : '#1A73E8';
   document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').content = dark ? 'black-translucent' : 'default';
   const fontFam = '-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif';
   const base = {layout:{background:{color:dark?'#000':'#fff'}, textColor:dark?'#ddd':'#555', fontFamily:fontFam, fontSize:10},
