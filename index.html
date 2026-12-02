@@ -30,14 +30,14 @@ html.dark{--header-ico:#ebebf5;
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;font-size:15px}
 header{position:sticky;top:0;z-index:5;background:var(--header);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);padding:calc(env(safe-area-inset-top) + 4px) 8px 6px;border-bottom:.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;min-height:calc(env(safe-area-inset-top) + 44px)}
-header.trade-hd{min-height:calc(env(safe-area-inset-top) + 62px);padding-bottom:8px;align-items:flex-end}
+header.trade-hd .ht-name{display:none}
 header .htitle{flex:1;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;pointer-events:none}
 header .ht-name{font-size:17px;font-weight:600;margin:0;letter-spacing:-.3px;line-height:1.15;color:var(--txt)}
-header.trade-hd .ht-name{font-size:13px;font-weight:600;color:var(--txt);opacity:.92}
-header .ht-pnl{display:none;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.7px;line-height:1.15;margin-top:1px}
+header .ht-pnl{display:none;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.4px;line-height:1.2}
 header.trade-hd .ht-pnl{display:block}
-header .side{min-width:52px;color:#3c3c43;font-size:17px;font-weight:400;display:flex;align-items:center;gap:8px;min-height:32px}
-header.trade-hd .side{min-width:68px;padding-bottom:10px}
+header.charts-hd{display:none}
+header .side{min-width:44px;color:#3c3c43;font-size:17px;font-weight:400;display:flex;align-items:center;gap:6px;min-height:32px}
+header.trade-hd .side{min-width:44px}
 header .side.r{justify-content:flex-end}
 header .side.l{justify-content:flex-start}
 html.dark header .side{color:#ebebf5}
@@ -57,9 +57,10 @@ nav button.on{color:var(--blue)}
 .qsearch svg{width:15px;height:15px;stroke:var(--gray);fill:none;stroke-width:2;stroke-linecap:round;flex:none}
 .qsearch input{border:0;background:none;flex:1;font-size:16px;color:var(--txt);outline:none;min-width:0}
 .qsearch input::placeholder{color:var(--gray);font-size:16px}
+#qnote{display:none}
 .row{display:flex;align-items:center;padding:8px 16px;border-bottom:.5px solid var(--line);background:var(--card);position:relative}
 .q .sym{flex:1;min-width:0;padding-right:8px}
-.q .sym b{font-size:17px;font-weight:400;display:block;letter-spacing:-.3px;color:var(--txt)}
+.q .sym b{font-size:17px;font-weight:700;display:block;letter-spacing:-.3px;color:var(--txt)}
 .q .sym .chg{display:block;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;margin-bottom:1px;letter-spacing:-.1px}
 .q .sym small{color:var(--gray);font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}
 .q .px{width:108px;text-align:right;flex:none}
@@ -67,7 +68,8 @@ nav button.on{color:var(--blue)}
 .q .px .fig{font-size:16px;font-weight:500}
 .q .px .pips{font-size:22px;font-weight:600;letter-spacing:-.8px}
 .q .px .pip{font-size:11px;font-weight:700;position:relative;top:-8px;margin-left:.5px;line-height:1}
-.sprico{display:inline-block;width:7px;height:8px;margin:0 3px 0 2px;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;vertical-align:-1px;opacity:.65}
+.sprico{display:inline-block;width:8px;height:9px;margin:0 3px -1px 3px;vertical-align:middle;opacity:.7}
+.sprico path{stroke:currentColor;stroke-width:1.4;fill:none}
 .q .px small{display:block;color:var(--gray);font-size:11px;font-variant-numeric:tabular-nums;margin-top:1px}
 .q.simple .px{width:auto;flex:1}
 .q.simple .sym .chg,.q.simple .px small{display:none}
@@ -76,18 +78,19 @@ nav button.on{color:var(--blue)}
 .up{color:var(--blue)}.dn{color:var(--red)}.gain{color:var(--green)}.loss{color:var(--red)}.muted{color:var(--gray)}
 .kv{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
 .kv span:last-child{font-variant-numeric:tabular-nums;font-weight:500}
-.kv.dots{padding:9px 16px;border-bottom:0;align-items:baseline}
-.kv.dots .k{flex:none;color:var(--txt);font-size:16px}
-.kv.dots .lead{flex:1;border-bottom:1px dotted #c7c7cc;margin:0 7px 5px;min-width:10px;height:0}
-html.dark .kv.dots .lead{border-bottom-color:#636366}
-.kv.dots .v{flex:none;font-weight:700;font-variant-numeric:tabular-nums;font-size:16px}
-.sec{background:var(--bg2);color:var(--gray);font-size:13px;padding:18px 16px 6px;font-weight:400}
-.pos{padding:10px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
-.pos .t{display:flex;justify-content:space-between;align-items:baseline}
-.pos .t b{font-size:16px;font-weight:500}
-.pos .s{display:flex;justify-content:space-between;color:var(--gray);font-size:12px;margin-top:3px;font-variant-numeric:tabular-nums}
-.pos .t b{font-size:16px;font-weight:700}
-.pos .pl{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.acct-rows{background:var(--card);padding:8px 16px 6px}
+.acct-rows .ar{display:flex;justify-content:space-between;align-items:baseline;padding:2px 0;font-size:15px;line-height:1.35}
+.acct-rows .ar .k{color:var(--txt)}
+.acct-rows .ar .v{font-variant-numeric:tabular-nums;font-weight:400;letter-spacing:-.2px}
+.sec{background:var(--bg2);color:var(--txt);font-size:15px;padding:7px 16px;font-weight:600}
+.pos{padding:8px 16px;border-bottom:.5px solid var(--line);background:var(--card);display:block}
+.pos{position:relative;padding:9px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
+.pos .body{padding-right:120px}
+.pos .t{display:flex;align-items:baseline;gap:6px}
+.pos .t b{font-size:16px;font-weight:700;letter-spacing:-.2px}
+.pos .t .side{font-size:15px;font-weight:700;letter-spacing:-.2px}
+.pos .s{color:var(--gray);font-size:13px;margin-top:1px;font-variant-numeric:tabular-nums}
+.pos .pl{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
 .pos .acts{display:none;margin-top:8px;flex-direction:column;gap:8px}
 .pos.open .acts{display:flex}
 .btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;color:#fff;background:var(--blue)}
@@ -103,21 +106,65 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
 .pills::-webkit-scrollbar{display:none}
 .pill{border:0;background:transparent;color:var(--txt);border-radius:0;padding:8px 12px;font-size:13px;font-weight:500;white-space:nowrap}
 .pill.on{color:var(--blue);font-weight:600}
-.ctools{display:flex;align-items:center;gap:0;padding:0;background:var(--bg);border-bottom:.5px solid var(--line)}
-.ctools button{border:0;background:transparent;color:var(--txt);border-radius:0;padding:7px 12px;font-size:13px;font-weight:500;min-height:36px;display:flex;align-items:center}
+.ctools{display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:var(--bg);border-bottom:.5px solid var(--line);min-height:40px}
+.ctools .cicons{display:flex;align-items:center;gap:2px}
+.ctools button{border:0;background:transparent;color:var(--txt);border-radius:0;padding:7px 10px;font-size:17px;font-weight:600;min-height:36px;display:flex;align-items:center}
 .ctools button.on{color:var(--blue)}
-.ctools button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#chart{height:calc(100vh - 330px);min-height:240px;background:var(--bg)}
-.trade-bar{display:flex;align-items:stretch;gap:8px;padding:8px 12px 10px;background:var(--bg)}
-.trade-bar button{flex:1;border:0;border-radius:6px;color:#fff;padding:6px 8px;font-weight:700;font-size:12px;letter-spacing:.3px}
-.trade-bar button small{display:block;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:1px;letter-spacing:-.3px}
-.trade-bar .sell{background:var(--red)}.trade-bar .buy{background:var(--blue)}
-.trade-bar .spr{align-self:center;color:var(--gray);font-size:12px;width:36px;text-align:center;font-variant-numeric:tabular-nums}
-.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:none}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--card);color:var(--txt);border-radius:14px 14px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s}
+.ctools button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#btn-tf{font-size:17px;font-weight:500;color:var(--txt);min-width:44px}
+.oclick{display:flex;align-items:stretch;background:#e8e8ed}
+.oclick .sell,.oclick .buy{flex:1;border:0;color:#fff;padding:6px 8px 5px;font-weight:700;font-size:11px;letter-spacing:.4px;text-align:center}
+.oclick .sell{background:#e5533d}.oclick .buy{background:#e5533d}
+.oclick .buy.blue{background:var(--blue)}
+.oclick .px{display:block;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.3px;line-height:1.1}
+.oclick .px .fig{font-size:14px}.oclick .px .pips{font-size:20px}.oclick .px .pip{font-size:11px;top:-6px}
+.oclick .ovol{width:96px;flex:none;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:4px;background:#f2f2f7;color:var(--txt)}
+html.dark .oclick .ovol{background:#2c2c2e}
+.oclick .ovol button{border:0;background:none;color:var(--txt);font-size:14px;padding:4px 6px;line-height:1}
+.oclick .ovol #cvol{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums;min-width:36px;text-align:center}
+#t-charts.tab.on{display:flex;flex-direction:column;height:calc(100vh - 50px - env(safe-area-inset-bottom));min-height:0}
+#t-charts .chart-wrap{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+#chart{flex:1;height:auto;min-height:180px;background:var(--bg)}
+#macd{height:88px;flex:none;background:var(--bg);border-top:.5px solid var(--line)}
+#symtag{position:absolute;left:8px;top:6px;z-index:3;pointer-events:auto;background:transparent;color:#1a56c9;font-size:13px;font-weight:700;line-height:1.15;text-align:left}
+#symtag small{display:block;color:var(--gray);font-size:11px;font-weight:400}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:10;display:none}
+.sheet{position:fixed;inset:0;z-index:11;background:var(--bg);color:var(--txt);border-radius:0;padding:0;transform:translateX(105%);transition:transform .28s}
 .sheet.on{transform:none}.sheet-bg.on{display:block}
-.sheet .grab{width:36px;height:5px;border-radius:3px;background:#c7c7cc;margin:0 auto 10px}
-.sheet h2{margin:0 0 8px;font-size:17px;text-align:center;font-weight:600}
+.sheet .grab{display:none}
+.ohead{display:flex;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) 8px 8px;border-bottom:.5px solid var(--line);background:var(--header);position:sticky;top:0}
+.ohead .back{border:0;background:none;color:var(--blue);font-size:28px;font-weight:400;padding:0 8px;line-height:1}
+.ohead .otit{flex:1;text-align:center;padding-right:36px}
+.ohead .otit .nm{font-size:17px;font-weight:600}
+.ohead .otit .nm .chv{font-size:11px;color:var(--gray);font-weight:500;padding-left:2px;position:relative;top:-1px}
+.ohead .otit .ds{font-size:12px;color:var(--gray);margin-top:1px}
+.orow{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:.5px solid var(--line);font-size:16px;background:var(--card)}
+.lotrow{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--card);border-bottom:.5px solid var(--line)}
+.lotrow button{border:0;background:none;color:var(--blue);font-size:18px;font-weight:500;min-width:40px}
+.lotrow #olots{width:80px;text-align:center;font-size:20px;font-weight:500;border:0;background:none;color:var(--txt);-webkit-appearance:none}
+.slrow{display:flex;align-items:center;padding:10px 16px;border-bottom:.5px solid var(--line);background:var(--card);gap:8px}
+.slrow .lab{flex:none;white-space:nowrap;min-width:108px;font-size:16px}
+.slrow button{width:36px;height:36px;border:0;background:none;color:var(--blue);font-size:28px;font-weight:300;line-height:1}
+.slrow input{flex:1;text-align:center;border:0;background:none;font-size:17px;font-weight:500;-webkit-appearance:none}
+.slrow input.sl{color:var(--red)}
+.slrow input.tp{color:#34c759}
+.slrow input.dev{color:var(--gray)}
+.obig{display:flex;justify-content:space-around;padding:18px 8px 10px;background:var(--card)}
+.obig .p{font-variant-numeric:tabular-nums;color:var(--red);text-align:center}
+.obig .fig{font-size:28px;font-weight:500}
+.obig .pips{font-size:40px;font-weight:600;letter-spacing:-1px}
+.obig .pip{font-size:18px;font-weight:700;position:relative;top:-14px;margin-left:1px}
+.osides{display:flex;gap:0}
+.osides button{flex:1;border:0;color:#fff;font-size:18px;font-weight:600;padding:14px 8px}
+#btn-sell{background:#e5533d}#btn-buy{background:#3b82f6}
+.obanner{display:none;background:#f5a623;color:#fff;text-align:center;padding:10px 14px;font-size:14px;line-height:1.35}
+.obanner.on{display:block}
+.sheet > .note{display:none}
+#chart a,#macd a{display:none!important}
+#ohlc{display:none!important}
+#macd{position:relative}
+#macdlab{position:absolute;left:8px;top:2px;z-index:3;font-size:10px;color:#666;pointer-events:none;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:0;right:0;bottom:calc(50px + env(safe-area-inset-bottom));top:auto;transform:none;background:#f5a623;color:#fff;padding:10px 14px;border-radius:0;font-size:14px;z-index:20;display:none;max-width:none;text-align:center;line-height:1.35;pointer-events:none}
 .field{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:.5px solid var(--line);font-size:16px}
 .field input,.field select{font-size:17px;border:0;text-align:right;width:55%;background:none;color:var(--blue);-webkit-appearance:none}
 .stepper{display:flex;align-items:center;gap:8px}
@@ -129,7 +176,6 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
 .note{color:var(--gray);font-size:12px;padding:10px 16px}
 .conn{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);z-index:21;background:#ff9f0a;color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:12px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .conn.on{display:block}
-.toast{position:fixed;left:50%;bottom:calc(62px + env(safe-area-inset-bottom));top:auto;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;z-index:20;display:none;max-width:80%;text-align:center;line-height:1.3;pointer-events:none}
 .segs{display:flex;margin:0;background:var(--bg);border-bottom:.5px solid var(--line);padding:0}
 .segs button{flex:1;border:0;background:transparent;color:var(--gray);padding:11px 4px 9px;font-size:15px;font-weight:500;border-radius:0;border-bottom:2px solid transparent}
 .segs button.on{background:transparent;box-shadow:none;color:var(--blue);font-weight:600;border-bottom-color:var(--blue)}
@@ -172,26 +218,40 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
     <div class="note" id="qnote"></div>
   </section>
   <section class="tab" id="t-charts">
-    <div class="pills" id="sympills"></div>
-    <div class="pills" id="tfpills"></div>
     <div class="ctools">
-      <button type="button" id="btn-xhair" onclick="toggleXhair()" title="Crosshair"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="3"/></svg></button>
-      <button type="button" id="btn-ind" onclick="toast('Indicators aren\'t in this version.')" title="Indicators"><svg viewBox="0 0 24 24"><path d="M4 20V9M10 20V4M16 20v-7M22 20H2"/></svg></button>
-      <span class="muted" style="font-size:11px;margin-left:auto;padding-right:10px" id="cnote"></span>
+      <button type="button" id="btn-tf" onclick="toggleTfMenu()">H1</button>
+      <div class="cicons">
+        <button type="button" id="btn-xhair" onclick="toggleXhair()" title="Crosshair"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2.2"/></svg></button>
+        <button type="button" id="btn-ind" onclick="toast('Indicators: MACD is on the chart.')" title="Indicators" style="font-family:Georgia,serif;font-style:italic;font-size:22px;font-weight:500;padding:4px 10px">f</button>
+        <button type="button" id="btn-obj" onclick="toast('Drawing objects aren\'t in this version.')" title="Objects"><svg viewBox="0 0 24 24"><path d="M4 18L14 6"/><circle cx="16.5" cy="4.8" r="2.2"/><path d="M15 9l5 8"/></svg></button>
+      </div>
+      <button type="button" id="btn-ch-order" onclick="openOrder(curSym,null)" title="New order"><svg viewBox="0 0 24 24"><path d="M6 3h9l5 5v13H6z"/><path d="M15 3v5h5"/><path d="M10 13h6M13 10v6"/></svg></button>
     </div>
-    <div class="chart-wrap"><div id="ohlc"></div><div id="crosshair-info"></div><div id="chart"></div></div>
-    <div class="trade-bar">
-      <button class="sell" onclick="openOrder(curSym,'sell')">SELL<small id="cbid">-</small></button>
-      <div class="spr" id="cspr">-</div>
-      <button class="buy" onclick="openOrder(curSym,'buy')">BUY<small id="cask">-</small></button>
+    <div class="pills" id="tfpills" style="display:none"></div>
+    <div class="oclick">
+      <button type="button" class="sell" onclick="openOrder(curSym,'sell')">SELL<span class="px" id="cbid">-</span></button>
+      <div class="ovol">
+        <button type="button" onclick="stepChartLots(-0.01)">⌄</button>
+        <div id="cvol">0.01</div>
+        <button type="button" onclick="stepChartLots(0.01)">⌃</button>
+      </div>
+      <button type="button" class="buy" onclick="openOrder(curSym,'buy')">BUY<span class="px" id="cask">-</span></button>
     </div>
+    <div class="chart-wrap">
+      <div id="symtag" onclick="openSymMenu()"></div>
+      <div id="ohlc"></div>
+      <div id="crosshair-info"></div>
+      <div id="chart"></div>
+      <div id="macd"><div id="macdlab">MACD(12,26,9)</div></div>
+    </div>
+    <div class="note" id="cnote" style="display:none"></div>
   </section>
   <section class="tab" id="t-trade">
     <div id="metrics"></div>
     <div class="sec" id="postitle">Positions</div>
     <div id="positions"></div>
-    <div class="sec">Orders</div>
-    <div class="note" id="pendnote">No pending orders</div>
+    <div class="sec" id="ordsec" style="display:none">Orders</div>
+    <div class="note" id="pendnote" style="display:none">No pending orders</div>
   </section>
   <section class="tab" id="t-history">
     <div class="segs" id="hsegs">
@@ -205,30 +265,64 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
   <section class="tab" id="t-settings"><div id="settings"></div></section>
 </main>
 <nav id="nav">
-  <button data-t="quotes" class="on"><svg class="filled" viewBox="0 0 24 24"><path d="M8 3.2l4.3 6.2H9.7V21H6.3V9.4H3.7L8 3.2zm8 17.6l-4.3-6.2h2.6V3h3.4v11.4h2.6L16 20.8z"/></svg>Quotes</button>
-  <button data-t="charts"><svg class="filled" viewBox="0 0 24 24"><path d="M6 2h2.2v3.2H6V2zm0 16.8h2.2V22H6v-3.2zM4.8 6.2h4.6v10.6H4.8V6.2zM11 1.5h2.2v4.8H11V1.5zm0 13.2h2.2V22H11v-7.3zM9.8 7.3h4.6v6.4H9.8V7.3zM16 4h2.2v3.6H16V4zm0 11.6h2.2V22H16v-6.4zM14.8 8.6h4.6v6H14.8v-6z"/></svg>Chart</button>
-  <button data-t="trade"><svg viewBox="0 0 24 24"><path d="M2 17l5.2-8.2 3.8 5.2L16.2 5 22 12"/></svg>Trade</button>
-  <button data-t="history"><svg viewBox="0 0 24 24"><path d="M4.2 7.2A8.5 8.5 0 1 1 3.5 12"/><path d="M4.2 3.2v4.2h4.1"/><path d="M12 8.2V13l3.3 1.9"/></svg>History</button>
+  <button data-t="quotes" class="on"><svg viewBox="0 0 24 24"><path d="M7.5 4.2v12.5"/><path d="M4.8 13.6L7.5 17.2 10.2 13.6"/><path d="M16.5 19.8V7.3"/><path d="M19.2 10.4L16.5 6.8 13.8 10.4"/></svg>Quotes</button>
+  <button data-t="charts"><svg viewBox="0 0 24 24"><path d="M6 3.2v2.6M6 17.8V21"/><rect x="4.4" y="5.8" width="3.2" height="12" rx="0.3"/><path d="M12 2.4v4.2M12 15.6V21"/><rect x="10.4" y="6.6" width="3.2" height="9" rx="0.3"/><path d="M18 4.2v3.4M18 16.8V21"/><rect x="16.4" y="7.6" width="3.2" height="9.2" rx="0.3"/></svg>Chart</button>
+  <button data-t="trade"><svg viewBox="0 0 24 24"><path d="M2.8 16.6l5.2-7.4 3.7 5.1L16.4 5.2 21.2 12.2"/></svg>Trade</button>
+  <button data-t="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.1"/><path d="M12 7.6V12.1l3.3 1.9"/></svg>History</button>
   <button data-t="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.5 14.2a1.6 1.6 0 0 0 .3 1.7l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.7-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.7.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.7 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.7.3H8.8a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.7-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.7V9.2a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.4 1z"/></svg>Settings</button>
 </nav>
 
 <div class="sheet-bg" id="sheetbg" onclick="closeSheet()"></div>
 <div class="sheet" id="sheet">
-  <div class="grab"></div>
-  <h2 id="otitle">New Order</h2>
-  <div class="field"><span>Symbol</span><select id="osym" onchange="fillOrder()"></select></div>
-  <div class="field"><span>Type</span><span id="otype" style="color:var(--blue)">Instant Execution</span></div>
-  <div class="field"><span>Volume</span><div class="stepper"><button type="button" onclick="stepLots(-1)">−</button><input id="olots" inputmode="decimal" value="0.01" style="width:64px;text-align:center"><button type="button" onclick="stepLots(1)">+</button></div></div>
-  <div class="field"><span>Stop Loss</span><input id="osl" inputmode="decimal" placeholder="optional"></div>
-  <div class="field"><span>Take Profit</span><input id="otp" inputmode="decimal" placeholder="optional"></div>
-  <div class="field"><span class="muted" id="oinfo">-</span><span class="muted" id="omargin"></span></div>
-  <div class="err" id="oerr"></div>
-  <div style="display:flex;gap:10px">
-    <button class="btn red" style="flex:1;padding:10px 8px" onclick="sendOrder('sell')">Sell by Market<br><span id="obid" style="font-weight:600"></span></button>
-    <button class="btn" style="flex:1;padding:10px 8px" onclick="sendOrder('buy')">Buy by Market<br><span id="oask" style="font-weight:600"></span></button>
+  <div class="ohead">
+    <button type="button" class="back" onclick="closeSheet()" aria-label="Back">‹</button>
+    <div class="otit">
+      <div class="nm" id="otitle">EURUSD <span class="chv">▾</span></div>
+      <div class="ds" id="odesc">Euro vs US Dollar</div>
+    </div>
   </div>
-  <p class="note" style="padding:8px 0 0;text-align:center">Paper money only. Stop Loss and Take Profit default to about 0.5% / 1% away from the price.</p>
+  <select id="osym" onchange="fillOrder()" style="display:none"></select>
+  <div class="orow" onclick="openSymMenu()"><span>Instant Execution</span><span class="muted">▾</span></div>
+  <div class="lotrow">
+    <button type="button" onclick="stepLots(-5)">−5</button>
+    <button type="button" onclick="stepLots(-1)">−1</button>
+    <input id="olots" inputmode="decimal" value="0.01">
+    <button type="button" onclick="stepLots(1)">+1</button>
+    <button type="button" onclick="stepLots(5)">+5</button>
+  </div>
+  <div class="slrow">
+    <span class="lab">Stop Loss</span>
+    <button type="button" onclick="nudgeSL(-1)">−</button>
+    <input id="osl" class="sl" inputmode="decimal" placeholder="—">
+    <button type="button" onclick="nudgeSL(1)">+</button>
+  </div>
+  <div class="slrow">
+    <span class="lab">Take Profit</span>
+    <button type="button" onclick="nudgeTP(-1)">−</button>
+    <input id="otp" class="tp" inputmode="decimal" placeholder="—">
+    <button type="button" onclick="nudgeTP(1)">+</button>
+  </div>
+  <div class="slrow">
+    <span class="lab">Deviation</span>
+    <button type="button">−</button>
+    <input class="dev" value="not set" readonly>
+    <button type="button">+</button>
+  </div>
+  <div class="obig">
+    <div class="p" id="obid">—</div>
+    <div class="p" id="oask">—</div>
+  </div>
+  <div class="err" id="oerr" style="padding:0 16px"></div>
+  <div class="osides">
+    <button type="button" id="btn-sell" onclick="sendOrder('sell')">Sell</button>
+    <button type="button" id="btn-buy" onclick="sendOrder('buy')">Buy</button>
+  </div>
+  <div class="obanner" id="obanner"></div>
+  <p class="note" style="padding:10px 16px;text-align:center">Paper money only. Stop Loss and Take Profit default to about 0.5% / 1% away from the price.</p>
 </div>
+<span id="cspr" hidden></span>
+<div id="oinfo" hidden></div>
+<div id="omargin" hidden></div>
 
 <div class="sheet-bg" id="modbg" onclick="closeModify()"></div>
 <div class="sheet" id="modsheet">
@@ -260,7 +354,7 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
 <script src="./engine.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let S = null, tab = 'quotes', curSym = 'EURUSD', curTf = 'H1', chart, series, lastChartKey = '', openTicket = null;
+let S = null, tab = 'quotes', curSym = 'EURUSD', curTf = 'H1', chart, series, lastChartKey = '', openTicket = null, macdChart = null, macdHist = null, macdSig = null, macdLine = null, macdSyncing = false;
 let histTab = 'positions', xhair = false, bidLine = null, askLine = null, lastBar = null, qFilter = '';
 let histPeriod = 'all', modTicket = null;
 const PREF_KEY = 'larptrader.prefs.v1', PASS_KEY = 'larptrader.pass.v1', UNLOCK_KEY = 'larptrader.unlocked';
@@ -271,41 +365,60 @@ function applyTheme(){
   const dark = prefs.theme==='dark';
   document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : '#ffffff';
   document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').content = dark ? 'black-translucent' : 'default';
-  if (chart) chart.applyOptions({layout:{background:{color:dark?'#000':'#fff'}, textColor:dark?'#ddd':'#333'},
-    grid:{vertLines:{color:dark?'#222':'#f0f0f0'},horzLines:{color:dark?'#222':'#f0f0f0'}},
-    rightPriceScale:{borderColor:dark?'#333':'#ddd'}, timeScale:{borderColor:dark?'#333':'#ddd'}});
+  const opts = {layout:{background:{color:dark?'#000':'#fff'}, textColor:dark?'#ddd':'#333'},
+    grid:{vertLines:{color:dark?'#222':'#eee',style:2},horzLines:{color:dark?'#222':'#ddd',style:2}},
+    rightPriceScale:{borderColor:dark?'#333':'#ddd'}, timeScale:{borderColor:dark?'#333':'#ddd'}};
+  if (chart) chart.applyOptions(opts);
+  if (macdChart) macdChart.applyOptions(opts);
 }
 applyTheme();
 const TITLES = {quotes:'Quotes', charts:'Chart', trade:'Trade', history:'History', settings:'Settings'};
 const ICO_PENCIL = '<button type="button" class="ico" data-act="view" aria-label="Edit quotes"><svg viewBox="0 0 24 24"><path d="M4 16.8V20h3.2L18 9.2 14.8 6 4 16.8z"/><path d="M15.2 5.6l3.2 3.2 1.3-1.3a1.6 1.6 0 0 0 0-2.3L18.4 4a1.6 1.6 0 0 0-2.3 0z"/></svg></button>';
 const ICO_PLUS = '<button type="button" class="ico" data-act="order" aria-label="New order"><span class="plus">+</span></button>';
-const ICO_DOCPLUS = '<button type="button" class="ico" data-act="order" aria-label="New order"><svg viewBox="0 0 24 24"><path d="M7 3h8l5 5v13H7z"/><path d="M15 3v5h5"/><path d="M12 11v6M9 14h6"/></svg></button>';
-const ICO_SORT = '<button type="button" class="ico" data-act="sort" aria-label="Sort"><svg class="filled" viewBox="0 0 24 24"><path d="M12 4.2l4.6 5.8H7.4L12 4.2zM12 19.8L7.4 14h9.2L12 19.8z"/></svg></button>';
-const ICO_CLOCK = '<button type="button" class="ico" data-act="period" aria-label="Period"><svg viewBox="0 0 24 24"><path d="M4.2 7.2A8.5 8.5 0 1 1 3.5 12"/><path d="M4.2 3.2v4.2h4.1"/><path d="M12 8.2V13l3.3 1.9"/></svg></button>';
-const ICO_HAM = '<button type="button" class="ico" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>';
+const ICO_CARD = '<button type="button" class="ico" data-act="menu" aria-label="Account"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="13" rx="1.8"/><path d="M2.5 10h19"/><path d="M5 15h4"/></svg></button>';
+const ICO_CLOCK = '<button type="button" class="ico" data-act="period" aria-label="Period"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3.2 1.8"/></svg></button>';
 let posSort = 'ticket';
+let chartLots = 0.01;
 function pipette(px, d){
   const n = Number(px).toFixed(d);
   if (d < 2) return n;
   if (d === 2) return n.slice(0,-1) + '<span class="pip">' + n.slice(-1) + '</span>';
   return '<span class="fig">' + n.slice(0,-3) + '</span><span class="pips">' + n.slice(-3,-1) + '</span><span class="pip">' + n.slice(-1) + '</span>';
 }
-const fmt = (x, d=2) => (x==null||isNaN(x)) ? '—' : Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function fmt(x, d=2){
+  if (x==null || isNaN(x)) return '—';
+  const n = Number(x), neg = n < 0, [a,b] = Math.abs(n).toFixed(d).split('.');
+  return (neg?'-':'') + a.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (d ? '.' + b : '');
+}
 const ccy = () => (S && S.account && S.account.currency) || 'CAD';
 const money = (x, d=2) => fmt(x, d) + ' ' + ccy();
 const signedMoney = (x, d=2) => (x>0?'+':'') + fmt(x, d);
+const SYMDESC = {EURUSD:'Euro vs US Dollar',GBPUSD:'Pound vs US Dollar',USDJPY:'US Dollar vs Japanese Yen',AUDUSD:'Australian Dollar vs US Dollar',USDCAD:'US Dollar vs Canadian Dollar',USDCHF:'US Dollar vs Swiss Franc',XAUUSD:'Gold vs US Dollar',BTCUSD:'Bitcoin vs US Dollar',ETHUSD:'Ethereum vs US Dollar',SOLUSD:'Solana vs US Dollar',XRPUSD:'XRP vs US Dollar',LTCUSD:'Litecoin vs US Dollar',ADAUSD:'Cardano vs US Dollar',DOGEUSD:'Dogecoin vs US Dollar',WIFUSD:'dogwifhat vs US Dollar',SHIBUSD:'Shiba Inu vs US Dollar',PEPEUSD:'Pepe vs US Dollar',BONKUSD:'Bonk vs US Dollar',FLOKIUSD:'FLOKI vs US Dollar',NAS100:'Nasdaq 100',US30:'Dow Jones'};
+const symDesc = s => SYMDESC[s] || s;
 const tm = s => s ? new Date(String(s).replace(' ','T')).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : '';
 const dt = s => s ? new Date(s.replace(' ','T').replace(/\+00:00$/,'Z')).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
-function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
+function toast(m){
+  const sheetOn = $('sheet') && $('sheet').classList.contains('on');
+  const ban = $('obanner');
+  if (sheetOn && ban){
+    ban.textContent = m; ban.classList.add('on');
+    clearTimeout(ban._h); ban._h = setTimeout(() => ban.classList.remove('on'), 4500);
+    return;
+  }
+  const el = $('toast'); el.textContent = m; el.style.display = 'block';
+  clearTimeout(el._h); el._h = setTimeout(() => el.style.display = 'none', 3200);
+}
 async function api(path, body){ return LT.api(path, body); }
 function setTab(t){
   tab = t; document.querySelectorAll('.tab').forEach(e => e.classList.toggle('on', e.id === 't-'+t));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  document.querySelector('header').classList.toggle('trade-hd', t==='trade');
+  const hd = document.querySelector('header');
+  hd.classList.toggle('trade-hd', t==='trade');
+  hd.classList.toggle('charts-hd', t==='charts');
   $('title').textContent = TITLES[t];
   if (t==='quotes') { $('hl').innerHTML = ICO_PENCIL; $('hr').innerHTML = ''; }
-  else if (t==='charts') { $('hl').innerHTML = '<button type="button" class="ico" data-act="symbol" style="font-size:17px;font-weight:600;color:var(--blue)">'+curSym+'</button>'; $('hr').innerHTML = ICO_PLUS; }
-  else if (t==='trade') { $('hl').innerHTML = ICO_HAM; $('hr').innerHTML = ICO_SORT + ICO_DOCPLUS; }
+  else if (t==='charts') { $('hl').innerHTML = ''; $('hr').innerHTML = ''; }
+  else if (t==='trade') { $('hl').innerHTML = ICO_CARD; $('hr').innerHTML = ICO_PLUS; }
   else if (t==='history') { $('hl').innerHTML = ''; $('hr').innerHTML = ICO_CLOCK; }
   else { $('hl').innerHTML = ''; $('hr').innerHTML = ''; }
   if (t === 'charts') { if (LT.setFocusSymbol) LT.setFocusSymbol(curSym); loadChart(true); }
@@ -357,10 +470,9 @@ function quoteRow(s){
   const bc = (q.bidDir < 0) ? 'dn' : 'up', ac = (q.askDir < 0) ? 'dn' : 'up';
   const simple = prefs.quotes === 'simple';
   const lo = (q.low != null) ? q.low.toFixed(q.digits) : '—', hi = (q.high != null) ? q.high.toFixed(q.digits) : '—';
-  const chg = simple ? '' : dayChange(q);
   return `<div class="swipe" data-sym="${s}"><div class="sa"><button type="button" class="tr" onclick="event.stopPropagation();openOrder('${s}',null)">Trade</button><button type="button" class="ch" onclick="event.stopPropagation();curSym='${s}';setTab('charts')">Chart</button></div>
     <div class="row q front ${simple?'simple':''} ${q.digits >= 8 ? 'long' : ''}" onclick="openQuoteMenu('${s}')">
-    <div class="sym">${chg}<b>${s}</b>${simple?'':`<small>${tm(q.time)} <span class="sprico"></span>${q.spread}${q.status!=='live'?' · <span class="dn">closed</span>':''}</small>`}</div>
+    <div class="sym"><b>${s}</b>${simple?'':`<small>${tm(q.time)} <svg class="sprico" viewBox="0 0 8 10"><path d="M2 1v8M6 1v8"/></svg>${q.spread}${q.status!=='live'?' · <span class="dn">closed</span>':''}</small>`}</div>
     <div class="px"><div class="big ${bc}">${pipette(q.bid,q.digits)}</div>${simple?'':`<small>L: ${lo}</small>`}</div>
     <div class="px"><div class="big ${ac}">${pipette(q.ask,q.digits)}</div>${simple?'':`<small>H: ${hi}</small>`}</div></div></div>`;
 }
@@ -368,29 +480,35 @@ function plClass(x){ return x < 0 ? 'dn' : (x > 0 ? 'up' : ''); }
 function renderTradeLive(){
   const Q = S.quotes;
   const cq = Q[curSym] || {};
-  if (cq.bid != null){ $('cbid').textContent = cq.bid.toFixed(cq.digits); $('cask').textContent = cq.ask.toFixed(cq.digits); $('cspr').textContent = cq.spread; }
+  if (cq.bid != null){ $('cbid').innerHTML = pipette(cq.bid, cq.digits); $('cask').innerHTML = pipette(cq.ask, cq.digits); if ($('cspr')) $('cspr').textContent = cq.spread; }
   const m = S.metrics, fl = m.floating || 0;
   const num = $('pnlnum');
   num.textContent = fmt(fl) + ' ' + ccy();
   num.className = 'ht-pnl ' + plClass(fl);
-  $('metrics').innerHTML = [['Balance',fmt(m.balance)],['Equity',fmt(m.equity)],['Margin',fmt(m.margin)],['Free margin',fmt(m.free_margin)],['Margin Level (%)', m.margin_level? fmt(m.margin_level):'—']]
-    .map(([k,v]) => `<div class="kv dots"><span class="k">${k}</span><span class="lead"></span><span class="v">${v}</span></div>`).join('')
+  $('metrics').innerHTML = `<div class="acct-rows">${[
+      ['Balance:', fmt(m.balance)],
+      ['Equity:', fmt(m.equity)],
+      ['Margin:', fmt(m.margin)],
+      ['Free Margin:', fmt(m.free_margin)],
+      ['Margin Level (%):', m.margin_level ? fmt(m.margin_level) : '—']
+    ].map(([k,v]) => `<div class="ar"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('')}</div>`
     + (S.kill_day ? `<div class="note dn">Daily loss limit hit (${S.kill_day}): bot opens no new trades today.</div>` : '');
-  $('postitle').textContent = S.positions.length ? `Positions (${S.positions.length})` : 'Positions';
+  $('postitle').textContent = 'Positions';
   const list = S.positions.slice();
   if (posSort==='profit') list.sort((a,b)=> (b.profit||0)-(a.profit||0));
   else if (posSort==='symbol') list.sort((a,b)=> a.symbol.localeCompare(b.symbol));
   $('positions').innerHTML = list.length ? list.map(p => {
     const d = (Q[p.symbol]||{}).digits ?? 5;
     const cur = (p.current??p.open_price);
-    const pt = Math.pow(10, -d);
-    const delta = p.side==='buy' ? (cur - p.open_price) : (p.open_price - cur);
-    const dPts = Math.round(delta / pt), dPct = p.open_price ? (delta / p.open_price)*100 : 0;
+    const lots = (p.lots % 1 === 0) ? String(p.lots.toFixed(0)) : p.lots.toFixed(2);
     return `<div class="pos ${openTicket===p.ticket?'open':''}" onclick="openTicket=(openTicket===${p.ticket}?null:${p.ticket});render()">
-      <div class="t"><b>${p.symbol}, <span class="${p.side==='buy'?'up':'dn'}">${p.side} ${p.lots.toFixed(2)}</span></b><span class="pl ${plClass(p.profit)}">${fmt(p.profit)}</span></div>
-      <div class="s"><span>${p.open_price.toFixed(d)} → ${cur.toFixed(d)}</span><span>Δ ${dPts>0?'+':''}${dPts}  ${dPct>0?'+':''}${dPct.toFixed(2)}%</span></div>
-      <div class="s"><span>S/L: ${p.sl.toFixed(d)}   T/P: ${p.tp.toFixed(d)}</span><span>#${p.ticket} · ${dt(p.open_time)}</span></div>
+      <div class="body">
+        <div class="t"><b>${p.symbol}</b><span class="side ${p.side==='buy'?'up':'dn'}">${p.side} ${lots}</span></div>
+        <div class="s">${p.open_price.toFixed(d)} → ${cur.toFixed(d)}</div>
+      </div>
+      <span class="pl ${plClass(p.profit)}">${fmt(p.profit)}</span>
       <div class="acts">
+        <div class="s" style="margin:6px 0">S/L ${p.sl.toFixed(d)}  T/P ${p.tp.toFixed(d)}  #${p.ticket}</div>
         <button class="btn red wide" onclick="event.stopPropagation();closePos(${p.ticket})">Close position at market</button>
         <button class="btn gray wide" onclick="event.stopPropagation();openModify(${p.ticket})">Modify position</button>
         <button class="btn gray wide" onclick="event.stopPropagation();curSym='${p.symbol}';setTab('charts')">Chart</button>
@@ -511,9 +629,20 @@ function openQuoteMenu(s){
     <button type="button" onclick="closeMenu();curSym='${s}';setTab('charts')">Chart</button></div>
     <div class="cancel"><button type="button" onclick="closeMenu()">Cancel</button></div>`);
 }
+function pickSym(s){
+  curSym = s;
+  if ($('sheet') && $('sheet').classList.contains('on')){
+    $('osym').value = s;
+    $('otitle').innerHTML = s + ' <span class="chv">▾</span>';
+    if ($('odesc')) $('odesc').textContent = symDesc(s);
+    fillOrder();
+    return;
+  }
+  pills(); loadChart(true); render();
+}
 function openSymMenu(){
   if (!S) return;
-  const btns = S.symbols.map(s => `<button type="button" onclick="closeMenu();curSym='${s}';$('hl').textContent='${s}';pills();loadChart(true);render()">${s}</button>`).join('');
+  const btns = S.symbols.map(s => `<button type="button" onclick="closeMenu();pickSym('${s}')">${s}</button>`).join('');
   openMenu(`<div class="group"><div class="title">Symbol</div>${btns}</div><div class="cancel"><button type="button" onclick="closeMenu()">Cancel</button></div>`);
 }
 function openPeriodMenu(){
@@ -527,22 +656,50 @@ function openPeriodMenu(){
 const TFS = ['M1','M5','M15','M30','H1','H4','D1','W1','MN'];
 const CANDLE_OPTS = () => {
   const anim = (window.LightweightCharts && LightweightCharts.LastPriceAnimationMode && LightweightCharts.LastPriceAnimationMode.Continuous) || 1;
-  return {upColor:'#007AFF',borderUpColor:'#007AFF',wickUpColor:'#007AFF',downColor:'#FF3B30',borderDownColor:'#FF3B30',wickDownColor:'#FF3B30', lastPriceAnimation: anim};
+  return {upColor:'#2bb673',borderUpColor:'#2bb673',wickUpColor:'#2bb673',downColor:'#e5533d',borderDownColor:'#e5533d',wickDownColor:'#e5533d', lastPriceAnimation: anim};
 };
 function pills(){
-  $('sympills').innerHTML = (S?S.symbols:[curSym]).map(s => `<button class="pill ${s===curSym?'on':''}" onclick="curSym='${s}';$('hl').textContent='${s}';if(LT.setFocusSymbol)LT.setFocusSymbol('${s}');pills();loadChart(true);render()">${s}</button>`).join('');
-  $('tfpills').innerHTML = TFS.map(t => `<button class="pill ${t===curTf?'on':''}" onclick="curTf='${t}';pills();loadChart(true)">${t}</button>`).join('');
+  if ($('btn-tf')) $('btn-tf').textContent = curTf;
+  if ($('tfpills')) $('tfpills').innerHTML = TFS.map(t => `<button class="pill ${t===curTf?'on':''}" onclick="curTf='${t}';$('tfpills').style.display='none';pills();loadChart(true)">${t}</button>`).join('');
+  updateSymTag();
+}
+function toggleTfMenu(){
+  const el = $('tfpills'); if (!el) return;
+  el.style.display = el.style.display==='none' || !el.style.display ? 'flex' : 'none';
+  pills();
+}
+function updateSymTag(){
+  const el = $('symtag'); if (!el) return;
+  el.innerHTML = `<b>${curSym} ▾</b> ${curTf}<small>${symDesc(curSym)}</small>`;
+}
+function stepChartLots(d){
+  chartLots = Math.max(0.01, Math.round((chartLots + d)*100)/100);
+  if ($('cvol')) $('cvol').textContent = chartLots.toFixed(2);
+  if ($('olots')) $('olots').value = chartLots.toFixed(2);
+}
+function macdOf(closes, fast=12, slow=26, sig=9){
+  const ema = (src, n) => {
+    const k = 2/(n+1), out = []; let e;
+    src.forEach((x,i) => { e = (e==null) ? x : x*k + e*(1-k); out[i] = e; });
+    return out;
+  };
+  const e1 = ema(closes, fast), e2 = ema(closes, slow);
+  const line = closes.map((_,i) => e1[i]-e2[i]);
+  const signal = ema(line, sig);
+  const hist = line.map((x,i) => x - signal[i]);
+  return {line, signal, hist};
 }
 function ensureChart(){
   if (chart) return;
   const dark = prefs.theme==='dark';
+  const LS = (window.LightweightCharts && LightweightCharts.LineStyle) ? LightweightCharts.LineStyle.Dashed : 2;
   chart = LightweightCharts.createChart($('chart'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#333'},
-    grid:{vertLines:{color:dark?'#222':'#f0f0f0'},horzLines:{color:dark?'#222':'#f0f0f0'}},
+    grid:{vertLines:{color:dark?'#222':'#eee',style:LS},horzLines:{color:dark?'#222':'#ddd',style:LS}},
     crosshair:{mode: LightweightCharts.CrosshairMode ? LightweightCharts.CrosshairMode.Magnet : 1},
-    rightPriceScale:{borderColor:dark?'#333':'#ddd', scaleMargins:{top:0.12,bottom:0.18}, autoScale:true},
-    timeScale:{borderColor:dark?'#333':'#ddd',timeVisible:true},
+    rightPriceScale:{borderColor:dark?'#333':'#ddd', scaleMargins:{top:0.08,bottom:0.08}, autoScale:true},
+    timeScale:{borderColor:dark?'#333':'#ddd', visible:false, timeVisible:true},
     localization:{timeFormatter:t=>new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}});
-  new ResizeObserver(() => chart.applyOptions({width:$('chart').clientWidth, height:$('chart').clientHeight})).observe($('chart'));
+  new ResizeObserver(() => chart && chart.applyOptions({width:$('chart').clientWidth, height:$('chart').clientHeight})).observe($('chart'));
   chart.subscribeCrosshairMove(param => {
     const el = $('crosshair-info');
     if (!xhair || !param || !param.time || !param.seriesData || !series) { el.style.display='none'; return; }
@@ -553,11 +710,30 @@ function ensureChart(){
     el.style.display='block';
     el.textContent = `${new Date(param.time*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}  O ${Number(v.open).toFixed(d)}  H ${Number(v.high).toFixed(d)}  L ${Number(v.low).toFixed(d)}  C ${Number(v.close).toFixed(d)}`;
   });
+  if ($('macd') && !macdChart){
+    macdChart = LightweightCharts.createChart($('macd'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#333'},
+      grid:{vertLines:{color:dark?'#222':'#eee',style:LS},horzLines:{color:dark?'#222':'#ddd',style:LS}},
+      rightPriceScale:{borderColor:dark?'#333':'#ddd', scaleMargins:{top:0.12,bottom:0.08}, autoScale:true},
+      timeScale:{borderColor:dark?'#333':'#ddd', timeVisible:true, secondsVisible:false},
+      localization:{timeFormatter:t=>new Date(t*1000).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}});
+    macdHist = macdChart.addHistogramSeries({priceLineVisible:false, lastValueVisible:false});
+    macdLine = macdChart.addLineSeries({color:'#666', lineWidth:1, priceLineVisible:false, lastValueVisible:false});
+    macdSig = macdChart.addLineSeries({color:'#e5533d', lineWidth:1, lineStyle:LS, priceLineVisible:false, lastValueVisible:true});
+    new ResizeObserver(() => macdChart && macdChart.applyOptions({width:$('macd').clientWidth, height:$('macd').clientHeight})).observe($('macd'));
+    const sync = (src, dst) => src.timeScale().subscribeVisibleLogicalRangeChange(r => {
+      if (macdSyncing || !r) return;
+      macdSyncing = true;
+      try { dst.timeScale().setVisibleLogicalRange(r); } catch(e){}
+      macdSyncing = false;
+    });
+    sync(chart, macdChart);
+    sync(macdChart, chart);
+  }
   makeSeries();
 }
 function makeSeries(){
   if (series && chart) { try { chart.removeSeries(series); } catch(e){} }
-  series = chart.addCandlestickSeries(CANDLE_OPTS());
+  series = chart.addCandlestickSeries({...CANDLE_OPTS(), lastValueVisible:true, priceLineVisible:true, priceLineColor:'#2bb673', priceLineWidth:1, priceLineStyle:2});
   bidLine = askLine = null;
 }
 function snapToPrice(candles){
@@ -581,10 +757,11 @@ function applyCandleData(r, snap){
   lastBar = (r.candles && r.candles.length) ? {...r.candles[r.candles.length-1]} : null;
   (series._lines||[]).forEach(l => { try { series.removePriceLine(l); } catch(e){} }); series._lines = [];
   if (S) S.positions.filter(p=>p.symbol===curSym).forEach(p => {
-    series._lines.push(series.createPriceLine({price:p.open_price,color:'#34c759',lineWidth:1,title:`${p.side} ${p.lots}`}));
-    series._lines.push(series.createPriceLine({price:p.sl,color:'#ff3b30',lineWidth:1,lineStyle:2,title:'SL'}));
-    series._lines.push(series.createPriceLine({price:p.tp,color:'#007aff',lineWidth:1,lineStyle:2,title:'TP'}));
+    const lots = (p.lots % 1 === 0) ? p.lots.toFixed(0) : p.lots.toFixed(2);
+    const col = p.side==='buy' ? '#1a56c9' : '#c0392b';
+    series._lines.push(series.createPriceLine({price:p.open_price,color:col,lineWidth:1,lineStyle:2,title:`${p.side.toUpperCase()} ${lots}`}));
   });
+  updateMacd(r.candles || []);
   if (snap) snapToPrice(r.candles);
   lastChartKey = curSym+curTf;
   const tag = r.cached ? 'cached · updating…' : `${(r.candles||[]).length} · ${r.src||''}`;
@@ -592,6 +769,21 @@ function applyCandleData(r, snap){
   updateBALines();
   updateOhlc();
   chartTick();
+}
+function updateMacd(candles){
+  if (!macdHist || !candles || !candles.length) return;
+  const closes = candles.map(c => c.close);
+  const m = macdOf(closes);
+  const hist = m.hist.map((v,i) => ({time:candles[i].time, value:v, color: v>=0 ? '#b0b4b8' : '#9aa0a6'}));
+  macdHist.setData(hist);
+  if (macdLine) macdLine.setData(m.line.map((v,i) => ({time:candles[i].time, value:v})));
+  if (macdSig) macdSig.setData(m.signal.map((v,i) => ({time:candles[i].time, value:v})));
+  const lab = $('macdlab');
+  if (lab){
+    const L = m.line[m.line.length-1], Sg = m.signal[m.signal.length-1];
+    const f = x => (x==null||isNaN(x)) ? '—' : (Math.abs(x)<0.01 ? x.toFixed(6) : x.toFixed(4));
+    lab.textContent = 'MACD(12,26,9)  ' + f(L) + '  ' + f(Sg);
+  }
 }
 function updateOhlc(){
   const el = $('ohlc');
@@ -603,7 +795,7 @@ function updateOhlc(){
 }
 async function loadChart(reset){
   pills();
-  if (tab==='charts') $('hl').innerHTML = '<button type="button" class="ico" data-act="symbol" style="font-size:17px;font-weight:600;color:var(--blue)">'+curSym+'</button>';
+  updateSymTag();
   ensureChart();
   if (LT.setFocusSymbol) LT.setFocusSymbol(curSym);
   const key = curSym+curTf;
@@ -675,14 +867,9 @@ if (LT.onTick) LT.onTick((sym, q) => {
   if (!rafTick) rafTick = requestAnimationFrame(flushChartTick);
 });
 function updateBALines(){
-  if (!series || !S) return;
-  const q = S.quotes[curSym]; if (!q || q.bid==null) return;
-  const mk = (line, price, color, title) => {
-    if (line) { line.applyOptions({price}); return line; }
-    return series.createPriceLine({price, color, lineWidth:1, lineStyle:0, axisLabelVisible:true, title});
-  };
-  bidLine = mk(bidLine, q.bid, '#FF3B30', 'Bid');
-  askLine = mk(askLine, q.ask, '#007AFF', 'Ask');
+  // Official iPhone chart shows the last-price box and position lines, not Bid/Ask titles.
+  if (bidLine && series) { try { series.removePriceLine(bidLine); } catch(e){} bidLine = null; }
+  if (askLine && series) { try { series.removePriceLine(askLine); } catch(e){} askLine = null; }
 }
 function toggleXhair(){
   xhair = !xhair;
@@ -702,9 +889,14 @@ window._ltChartRange = () => {
 // -------- orders --------
 function openOrder(sym, side){
   if (!S) return;
-  $('osym').innerHTML = S.symbols.map(s => `<option ${s===sym?'selected':''}>${s}</option>`).join('');
-  $('otitle').textContent = 'New Order' + (side ? ` — ${side.toUpperCase()}` : '');
-  $('oerr').textContent = ''; fillOrder(side || 'buy');
+  if (sym) curSym = sym;
+  $('osym').innerHTML = S.symbols.map(s => `<option ${s===curSym?'selected':''}>${s}</option>`).join('');
+  $('otitle').innerHTML = curSym + ' <span class="chv">▾</span>';
+  if ($('odesc')) $('odesc').textContent = symDesc(curSym);
+  $('olots').value = (chartLots || 0.01).toFixed(2);
+  $('oerr').textContent = '';
+  if ($('obanner')) $('obanner').classList.remove('on');
+  fillOrder(side || oside || 'buy');
   $('sheet').classList.add('on'); $('sheetbg').classList.add('on');
 }
 function closeSheet(){ $('sheet').classList.remove('on'); $('sheetbg').classList.remove('on'); }
@@ -714,28 +906,55 @@ function fillOrder(side){
   const s = $('osym').value, q = S.quotes[s]; if (!q || q.bid == null) { $('oerr').textContent='No quote for '+s; return; }
   const p = oside==='buy' ? q.ask : q.bid, k = oside==='buy' ? 1 : -1;
   $('osl').value = (p*(1-0.005*k)).toFixed(q.digits); $('otp').value = (p*(1+0.01*k)).toFixed(q.digits);
-  $('oinfo').textContent = `SL/TP prefilled for a ${oside.toUpperCase()}`; updOrderPx();
+  if ($('oinfo')) $('oinfo').textContent = `SL/TP prefilled for a ${oside.toUpperCase()}`;
+  $('otitle').innerHTML = s + ' <span class="chv">▾</span>';
+  if ($('odesc')) $('odesc').textContent = symDesc(s);
+  updOrderPx();
 }
 function updOrderPx(){
   const s = $('osym').value, q = S.quotes[s]; if (!q || q.bid==null) return;
-  $('obid').textContent = q.bid.toFixed(q.digits); $('oask').textContent = q.ask.toFixed(q.digits);
-  $('omargin').textContent = q.status==='live' ? `spread ${q.spread}` : 'market closed';
+  $('obid').innerHTML = pipette(q.bid, q.digits);
+  $('oask').innerHTML = pipette(q.ask, q.digits);
+  if ($('omargin')) $('omargin').textContent = q.status==='live' ? `spread ${q.spread}` : 'market closed';
 }
-function stepLots(k){ const v = Math.max(0.01, Math.round((parseFloat($('olots').value||0)+k*0.01)*100)/100); $('olots').value = v.toFixed(2); }
+function stepLots(k){
+  const v = Math.max(0.01, Math.round((parseFloat($('olots').value||0)+k)*100)/100);
+  $('olots').value = v.toFixed(2);
+  chartLots = v;
+  if ($('cvol')) $('cvol').textContent = v.toFixed(2);
+}
+function nudgePrice(id, dir){
+  if (!S) return;
+  const s = $('osym').value, q = S.quotes[s]; if (!q) return;
+  const el = $(id), cur = parseFloat(el.value);
+  if (isNaN(cur)) return;
+  const step = Math.pow(10, -(q.digits - 1));
+  el.value = (cur + dir * step).toFixed(q.digits);
+}
+function nudgeSL(d){ nudgePrice('osl', d); }
+function nudgeTP(d){ nudgePrice('otp', d); }
+function lotsTxt(n){ return (Number(n) % 1 === 0) ? Number(n).toFixed(0) : Number(n).toFixed(2); }
 async function sendOrder(side){
-  if (side !== oside) { fillOrder(side); $('oerr').textContent = `SL/TP refilled for ${side.toUpperCase()} — check them and tap ${side.toUpperCase()} again`; return; }
+  if (side !== oside) fillOrder(side);
+  oside = side;
   const body = {symbol:$('osym').value, side, lots:$('olots').value, sl:$('osl').value, tp:$('otp').value};
   let r;
   try { r = await api('/api/order', body); }
   catch(e) { $('oerr').textContent = 'Connection hiccup: the order was NOT confirmed. Check Trade → Positions before trying again.'; refresh(); return; }
   if (!r.ok) { $('oerr').textContent = r.error; return; }
-  closeSheet(); toast(`Opened #${r.position.ticket}`); refresh();
+  const p = r.position, d = ((S.quotes[p.symbol])||{}).digits ?? 5;
+  toast(`Opened #${p.ticket} ${p.side} ${lotsTxt(p.lots)} at ${Number(p.open_price).toFixed(d)}`);
+  refresh();
 }
 async function closePos(t){
   if (!confirm('Close position #'+t+' at market?')) return;
   let r;
   try { r = await api('/api/close', {ticket:t}); } catch(e) { toast('Connection hiccup: close not confirmed. Check the position and try again.'); refresh(); return; }
-  toast(r.ok ? `Closed ${money(r.deal.profit)}` : r.error); openTicket = null; refresh();
+  if (r.ok && r.deal){
+    const d = r.deal, dig = ((S.quotes[d.symbol])||{}).digits ?? 5;
+    toast(`Close #${d.ticket} ${d.side} ${lotsTxt(d.lots)} at ${Number(d.close_price).toFixed(dig)} with Profit ${fmt(d.profit)}`);
+  } else toast(r.error || 'Close failed');
+  openTicket = null; refresh();
 }
 function openModify(ticket){
   if (!S) return;
