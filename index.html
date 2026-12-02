@@ -29,20 +29,29 @@ html.dark{--header-ico:#ebebf5;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;font-size:15px}
-header{position:sticky;top:0;z-index:5;background:var(--header);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);padding:calc(env(safe-area-inset-top) + 4px) 12px 8px;border-bottom:.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;min-height:calc(env(safe-area-inset-top) + 44px)}
-header h1{font-size:17px;font-weight:600;margin:0;flex:1;text-align:center;letter-spacing:-.3px}
-header .side{min-width:44px;color:#3c3c43;font-size:17px;font-weight:400;display:flex;align-items:center;min-height:32px}
+header{position:sticky;top:0;z-index:5;background:var(--header);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);padding:calc(env(safe-area-inset-top) + 4px) 8px 6px;border-bottom:.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;min-height:calc(env(safe-area-inset-top) + 44px)}
+header.trade-hd{min-height:calc(env(safe-area-inset-top) + 62px);padding-bottom:8px;align-items:flex-end}
+header .htitle{flex:1;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;pointer-events:none}
+header .ht-name{font-size:17px;font-weight:600;margin:0;letter-spacing:-.3px;line-height:1.15;color:var(--txt)}
+header.trade-hd .ht-name{font-size:13px;font-weight:600;color:var(--txt);opacity:.92}
+header .ht-pnl{display:none;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.7px;line-height:1.15;margin-top:1px}
+header.trade-hd .ht-pnl{display:block}
+header .side{min-width:52px;color:#3c3c43;font-size:17px;font-weight:400;display:flex;align-items:center;gap:8px;min-height:32px}
+header.trade-hd .side{min-width:68px;padding-bottom:10px}
 header .side.r{justify-content:flex-end}
 header .side.l{justify-content:flex-start}
 html.dark header .side{color:#ebebf5}
 header .side .plus{color:var(--blue)}
-header .side svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+header .side svg,header .side .ico svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+header .side svg.filled,header .side .ico svg.filled{fill:currentColor;stroke:none}
 header .plus{font-size:28px;font-weight:300;line-height:22px;padding:0 4px}
+header .ico{background:none;border:0;padding:4px;color:inherit;display:flex;align-items:center;cursor:pointer}
 main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .tab{display:none}.tab.on{display:block}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--nav);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--line);display:flex;padding:4px 0 calc(env(safe-area-inset-bottom) + 2px)}
 nav button{flex:1;background:none;border:0;padding:2px 0 1px;color:#8e8e93;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:500;letter-spacing:-.1px}
-nav button svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+nav button svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button svg.filled{fill:currentColor;stroke:none}
 nav button.on{color:var(--blue)}
 .qsearch{margin:8px 16px 6px;background:var(--search);border-radius:10px;display:flex;align-items:center;padding:7px 10px;gap:6px}
 .qsearch svg{width:15px;height:15px;stroke:var(--gray);fill:none;stroke-width:2;stroke-linecap:round;flex:none}
@@ -57,7 +66,8 @@ nav button.on{color:var(--blue)}
 .q .px .big{font-variant-numeric:tabular-nums;letter-spacing:-.3px;line-height:1.1;white-space:nowrap}
 .q .px .fig{font-size:16px;font-weight:500}
 .q .px .pips{font-size:22px;font-weight:600;letter-spacing:-.8px}
-.q .px .pip{font-size:12px;font-weight:700;position:relative;top:-7px;margin-left:.5px}
+.q .px .pip{font-size:11px;font-weight:700;position:relative;top:-8px;margin-left:.5px;line-height:1}
+.sprico{display:inline-block;width:7px;height:8px;margin:0 3px 0 2px;border-left:1.5px solid currentColor;border-right:1.5px solid currentColor;vertical-align:-1px;opacity:.65}
 .q .px small{display:block;color:var(--gray);font-size:11px;font-variant-numeric:tabular-nums;margin-top:1px}
 .q.simple .px{width:auto;flex:1}
 .q.simple .sym .chg,.q.simple .px small{display:none}
@@ -66,12 +76,18 @@ nav button.on{color:var(--blue)}
 .up{color:var(--blue)}.dn{color:var(--red)}.gain{color:var(--green)}.loss{color:var(--red)}.muted{color:var(--gray)}
 .kv{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
 .kv span:last-child{font-variant-numeric:tabular-nums;font-weight:500}
+.kv.dots{padding:9px 16px;border-bottom:0;align-items:baseline}
+.kv.dots .k{flex:none;color:var(--txt);font-size:16px}
+.kv.dots .lead{flex:1;border-bottom:1px dotted #c7c7cc;margin:0 7px 5px;min-width:10px;height:0}
+html.dark .kv.dots .lead{border-bottom-color:#636366}
+.kv.dots .v{flex:none;font-weight:700;font-variant-numeric:tabular-nums;font-size:16px}
 .sec{background:var(--bg2);color:var(--gray);font-size:13px;padding:18px 16px 6px;font-weight:400}
 .pos{padding:10px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
 .pos .t{display:flex;justify-content:space-between;align-items:baseline}
 .pos .t b{font-size:16px;font-weight:500}
 .pos .s{display:flex;justify-content:space-between;color:var(--gray);font-size:12px;margin-top:3px;font-variant-numeric:tabular-nums}
-.pos .pl{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.pos .t b{font-size:16px;font-weight:700}
+.pos .pl{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
 .pos .acts{display:none;margin-top:8px;flex-direction:column;gap:8px}
 .pos.open .acts{display:flex}
 .btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;color:#fff;background:var(--blue)}
@@ -113,10 +129,10 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
 .note{color:var(--gray);font-size:12px;padding:10px 16px}
 .conn{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);z-index:21;background:#ff9f0a;color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:12px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 .conn.on{display:block}
-.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 60px);transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;z-index:20;display:none;max-width:90%}
-.segs{display:flex;margin:10px 16px 8px;background:var(--bg2);border-radius:9px;padding:2px}
-.segs button{flex:1;border:0;background:transparent;color:var(--txt);padding:7px 4px;font-size:13px;font-weight:600;border-radius:7px}
-.segs button.on{background:var(--seg);box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.16)}
+.toast{position:fixed;left:50%;bottom:calc(62px + env(safe-area-inset-bottom));top:auto;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:8px 12px;border-radius:10px;font-size:13px;z-index:20;display:none;max-width:80%;text-align:center;line-height:1.3;pointer-events:none}
+.segs{display:flex;margin:0;background:var(--bg);border-bottom:.5px solid var(--line);padding:0}
+.segs button{flex:1;border:0;background:transparent;color:var(--gray);padding:11px 4px 9px;font-size:15px;font-weight:500;border-radius:0;border-bottom:2px solid transparent}
+.segs button.on{background:transparent;box-shadow:none;color:var(--blue);font-weight:600;border-bottom-color:var(--blue)}
 .hfoot{border-top:.5px solid var(--line);margin-top:8px;padding-bottom:8px}
 #lock{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 24px) 32px env(safe-area-inset-bottom);text-align:center}
 #lock.on{display:flex}
@@ -145,7 +161,7 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
 </style>
 </head>
 <body>
-<header><div class="side l" id="hl"></div><h1 id="title">Quotes</h1><div class="side r" id="hr"></div></header>
+<header><div class="side l" id="hl"></div><div class="htitle"><div class="ht-name" id="title">Quotes</div><div class="ht-pnl" id="pnlnum">0.00 CAD</div></div><div class="side r" id="hr"></div></header>
 <main>
   <section class="tab on" id="t-quotes">
     <div class="qsearch">
@@ -171,10 +187,6 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
     </div>
   </section>
   <section class="tab" id="t-trade">
-    <div class="pnl" id="pnlbar">
-      <div class="lbl">Profit, CAD</div>
-      <div class="num" id="pnlnum">0.00</div>
-    </div>
     <div id="metrics"></div>
     <div class="sec" id="postitle">Positions</div>
     <div id="positions"></div>
@@ -193,11 +205,11 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
   <section class="tab" id="t-settings"><div id="settings"></div></section>
 </main>
 <nav id="nav">
-  <button data-t="quotes" class="on"><svg viewBox="0 0 24 24"><path d="M8 18V5M8 5l-3.2 3.2M8 5l3.2 3.2M16 6v13M16 19l-3.2-3.2M16 19l3.2-3.2"/></svg>Quotes</button>
-  <button data-t="charts"><svg viewBox="0 0 24 24"><path d="M7 4v4M7 16v4M5 8h4v8H5zM12 3v5M12 14v7M10 8h4v6h-4zM17 6v4M17 15v5M15 10h4v5h-4z"/></svg>Chart</button>
-  <button data-t="trade"><svg viewBox="0 0 24 24"><path d="M3 16l5.5-5.5 3.5 3.5L21 5M3 20h18"/></svg>Trade</button>
-  <button data-t="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 1.8"/></svg>History</button>
-  <button data-t="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+  <button data-t="quotes" class="on"><svg class="filled" viewBox="0 0 24 24"><path d="M8 3.2l4.3 6.2H9.7V21H6.3V9.4H3.7L8 3.2zm8 17.6l-4.3-6.2h2.6V3h3.4v11.4h2.6L16 20.8z"/></svg>Quotes</button>
+  <button data-t="charts"><svg class="filled" viewBox="0 0 24 24"><path d="M6 2h2.2v3.2H6V2zm0 16.8h2.2V22H6v-3.2zM4.8 6.2h4.6v10.6H4.8V6.2zM11 1.5h2.2v4.8H11V1.5zm0 13.2h2.2V22H11v-7.3zM9.8 7.3h4.6v6.4H9.8V7.3zM16 4h2.2v3.6H16V4zm0 11.6h2.2V22H16v-6.4zM14.8 8.6h4.6v6H14.8v-6z"/></svg>Chart</button>
+  <button data-t="trade"><svg viewBox="0 0 24 24"><path d="M2 17l5.2-8.2 3.8 5.2L16.2 5 22 12"/></svg>Trade</button>
+  <button data-t="history"><svg viewBox="0 0 24 24"><path d="M4.2 7.2A8.5 8.5 0 1 1 3.5 12"/><path d="M4.2 3.2v4.2h4.1"/><path d="M12 8.2V13l3.3 1.9"/></svg>History</button>
+  <button data-t="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.5 14.2a1.6 1.6 0 0 0 .3 1.7l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.7-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.7.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.7 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.7.3H8.8a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.7-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.7V9.2a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.4 1z"/></svg>Settings</button>
 </nav>
 
 <div class="sheet-bg" id="sheetbg" onclick="closeSheet()"></div>
@@ -265,9 +277,13 @@ function applyTheme(){
 }
 applyTheme();
 const TITLES = {quotes:'Quotes', charts:'Chart', trade:'Trade', history:'History', settings:'Settings'};
-const ICO_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 16.8V20h3.2L18 9.2 14.8 6 4 16.8z"/><path d="M15.2 5.6l3.2 3.2 1.3-1.3a1.6 1.6 0 0 0 0-2.3L18.4 4a1.6 1.6 0 0 0-2.3 0z"/></svg>';
-const ICO_PLUS = '<span class="plus">+</span>';
-const ICO_CLOCK = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 1.8"/></svg>';
+const ICO_PENCIL = '<button type="button" class="ico" data-act="view" aria-label="Edit quotes"><svg viewBox="0 0 24 24"><path d="M4 16.8V20h3.2L18 9.2 14.8 6 4 16.8z"/><path d="M15.2 5.6l3.2 3.2 1.3-1.3a1.6 1.6 0 0 0 0-2.3L18.4 4a1.6 1.6 0 0 0-2.3 0z"/></svg></button>';
+const ICO_PLUS = '<button type="button" class="ico" data-act="order" aria-label="New order"><span class="plus">+</span></button>';
+const ICO_DOCPLUS = '<button type="button" class="ico" data-act="order" aria-label="New order"><svg viewBox="0 0 24 24"><path d="M7 3h8l5 5v13H7z"/><path d="M15 3v5h5"/><path d="M12 11v6M9 14h6"/></svg></button>';
+const ICO_SORT = '<button type="button" class="ico" data-act="sort" aria-label="Sort"><svg class="filled" viewBox="0 0 24 24"><path d="M12 4.2l4.6 5.8H7.4L12 4.2zM12 19.8L7.4 14h9.2L12 19.8z"/></svg></button>';
+const ICO_CLOCK = '<button type="button" class="ico" data-act="period" aria-label="Period"><svg viewBox="0 0 24 24"><path d="M4.2 7.2A8.5 8.5 0 1 1 3.5 12"/><path d="M4.2 3.2v4.2h4.1"/><path d="M12 8.2V13l3.3 1.9"/></svg></button>';
+const ICO_HAM = '<button type="button" class="ico" data-act="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>';
+let posSort = 'ticket';
 function pipette(px, d){
   const n = Number(px).toFixed(d);
   if (d < 2) return n;
@@ -285,10 +301,11 @@ async function api(path, body){ return LT.api(path, body); }
 function setTab(t){
   tab = t; document.querySelectorAll('.tab').forEach(e => e.classList.toggle('on', e.id === 't-'+t));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelector('header').classList.toggle('trade-hd', t==='trade');
   $('title').textContent = TITLES[t];
   if (t==='quotes') { $('hl').innerHTML = ICO_PENCIL; $('hr').innerHTML = ''; }
-  else if (t==='charts') { $('hl').textContent = curSym; $('hr').innerHTML = ICO_PLUS; }
-  else if (t==='trade') { $('hl').innerHTML = ''; $('hr').innerHTML = ICO_PLUS; }
+  else if (t==='charts') { $('hl').innerHTML = '<button type="button" class="ico" data-act="symbol" style="font-size:17px;font-weight:600;color:var(--blue)">'+curSym+'</button>'; $('hr').innerHTML = ICO_PLUS; }
+  else if (t==='trade') { $('hl').innerHTML = ICO_HAM; $('hr').innerHTML = ICO_SORT + ICO_DOCPLUS; }
   else if (t==='history') { $('hl').innerHTML = ''; $('hr').innerHTML = ICO_CLOCK; }
   else { $('hl').innerHTML = ''; $('hr').innerHTML = ''; }
   if (t === 'charts') { if (LT.setFocusSymbol) LT.setFocusSymbol(curSym); loadChart(true); }
@@ -296,14 +313,22 @@ function setTab(t){
   render();
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.t));
-$('hr').onclick = () => {
-  if (tab==='trade' || tab==='charts') openOrder(curSym, null);
-  else if (tab==='history') openPeriodMenu();
-};
-$('hl').onclick = () => {
-  if (tab==='quotes') { prefs.quotes = prefs.quotes==='simple'?'advanced':'simple'; savePrefs(); setTab('quotes'); toast(prefs.quotes==='simple'?'Simple quotes':'Advanced quotes'); }
-  else if (tab==='charts') openSymMenu();
-};
+function headerAct(e){
+  const btn = e.target.closest('[data-act]'); if (!btn) return;
+  const a = btn.dataset.act;
+  if (a==='order') openOrder(curSym, null);
+  else if (a==='period') openPeriodMenu();
+  else if (a==='sort') cyclePosSort();
+  else if (a==='symbol') openSymMenu();
+  else if (a==='view') { prefs.quotes = prefs.quotes==='simple'?'advanced':'simple'; savePrefs(); setTab('quotes'); }
+  else if (a==='menu') setTab('settings');
+}
+$('hr').onclick = headerAct;
+$('hl').onclick = headerAct;
+function cyclePosSort(){
+  posSort = posSort==='ticket' ? 'profit' : (posSort==='profit' ? 'symbol' : 'ticket');
+  toast('Sort: ' + posSort); renderTradeLive();
+}
 function toggleQView(){ prefs.quotes = prefs.quotes==='simple'?'advanced':'simple'; savePrefs(); setTab('quotes'); }
 
 const TFSEC = {M1:60,M5:300,M15:900,M30:1800,H1:3600,H4:14400,D1:86400,W1:604800,MN:2592000};
@@ -335,32 +360,34 @@ function quoteRow(s){
   const chg = simple ? '' : dayChange(q);
   return `<div class="swipe" data-sym="${s}"><div class="sa"><button type="button" class="tr" onclick="event.stopPropagation();openOrder('${s}',null)">Trade</button><button type="button" class="ch" onclick="event.stopPropagation();curSym='${s}';setTab('charts')">Chart</button></div>
     <div class="row q front ${simple?'simple':''} ${q.digits >= 8 ? 'long' : ''}" onclick="openQuoteMenu('${s}')">
-    <div class="sym">${chg}<b>${s}</b>${simple?'':`<small>${tm(q.time)}  ${q.spread}${q.status!=='live'?' · <span class="dn">closed</span>':''}</small>`}</div>
+    <div class="sym">${chg}<b>${s}</b>${simple?'':`<small>${tm(q.time)} <span class="sprico"></span>${q.spread}${q.status!=='live'?' · <span class="dn">closed</span>':''}</small>`}</div>
     <div class="px"><div class="big ${bc}">${pipette(q.bid,q.digits)}</div>${simple?'':`<small>L: ${lo}</small>`}</div>
     <div class="px"><div class="big ${ac}">${pipette(q.ask,q.digits)}</div>${simple?'':`<small>H: ${hi}</small>`}</div></div></div>`;
 }
-function plClass(x){ return x < 0 ? 'loss' : (x > 0 ? 'gain' : ''); }
+function plClass(x){ return x < 0 ? 'dn' : (x > 0 ? 'up' : ''); }
 function renderTradeLive(){
   const Q = S.quotes;
   const cq = Q[curSym] || {};
   if (cq.bid != null){ $('cbid').textContent = cq.bid.toFixed(cq.digits); $('cask').textContent = cq.ask.toFixed(cq.digits); $('cspr').textContent = cq.spread; }
   const m = S.metrics, fl = m.floating || 0;
-  $('pnlbar').querySelector('.lbl').textContent = 'Profit, ' + ccy();
   const num = $('pnlnum');
-  num.textContent = signedMoney(fl);
-  num.className = 'num ' + plClass(fl);
-  $('metrics').innerHTML = [['Balance',money(m.balance)],['Equity',money(m.equity)],['Margin',money(m.margin)],['Free Margin',money(m.free_margin)],['Margin Level', m.margin_level? fmt(m.margin_level)+' %':'—']]
-    .map(([k,v]) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`).join('')
+  num.textContent = fmt(fl) + ' ' + ccy();
+  num.className = 'ht-pnl ' + plClass(fl);
+  $('metrics').innerHTML = [['Balance',fmt(m.balance)],['Equity',fmt(m.equity)],['Margin',fmt(m.margin)],['Free margin',fmt(m.free_margin)],['Margin Level (%)', m.margin_level? fmt(m.margin_level):'—']]
+    .map(([k,v]) => `<div class="kv dots"><span class="k">${k}</span><span class="lead"></span><span class="v">${v}</span></div>`).join('')
     + (S.kill_day ? `<div class="note dn">Daily loss limit hit (${S.kill_day}): bot opens no new trades today.</div>` : '');
-  $('postitle').textContent = `Positions (${S.positions.length})`;
-  $('positions').innerHTML = S.positions.length ? S.positions.map(p => {
+  $('postitle').textContent = S.positions.length ? `Positions (${S.positions.length})` : 'Positions';
+  const list = S.positions.slice();
+  if (posSort==='profit') list.sort((a,b)=> (b.profit||0)-(a.profit||0));
+  else if (posSort==='symbol') list.sort((a,b)=> a.symbol.localeCompare(b.symbol));
+  $('positions').innerHTML = list.length ? list.map(p => {
     const d = (Q[p.symbol]||{}).digits ?? 5;
     const cur = (p.current??p.open_price);
     const pt = Math.pow(10, -d);
     const delta = p.side==='buy' ? (cur - p.open_price) : (p.open_price - cur);
     const dPts = Math.round(delta / pt), dPct = p.open_price ? (delta / p.open_price)*100 : 0;
     return `<div class="pos ${openTicket===p.ticket?'open':''}" onclick="openTicket=(openTicket===${p.ticket}?null:${p.ticket});render()">
-      <div class="t"><b>${p.symbol}, <span class="${p.side==='buy'?'up':'dn'}">${p.side} ${p.lots.toFixed(2)}</span></b><span class="pl ${plClass(p.profit)}">${money(p.profit)}</span></div>
+      <div class="t"><b>${p.symbol}, <span class="${p.side==='buy'?'up':'dn'}">${p.side} ${p.lots.toFixed(2)}</span></b><span class="pl ${plClass(p.profit)}">${fmt(p.profit)}</span></div>
       <div class="s"><span>${p.open_price.toFixed(d)} → ${cur.toFixed(d)}</span><span>Δ ${dPts>0?'+':''}${dPts}  ${dPct>0?'+':''}${dPct.toFixed(2)}%</span></div>
       <div class="s"><span>S/L: ${p.sl.toFixed(d)}   T/P: ${p.tp.toFixed(d)}</span><span>#${p.ticket} · ${dt(p.open_time)}</span></div>
       <div class="acts">
@@ -576,7 +603,7 @@ function updateOhlc(){
 }
 async function loadChart(reset){
   pills();
-  if (tab==='charts') $('hl').textContent = curSym;
+  if (tab==='charts') $('hl').innerHTML = '<button type="button" class="ico" data-act="symbol" style="font-size:17px;font-weight:600;color:var(--blue)">'+curSym+'</button>';
   ensureChart();
   if (LT.setFocusSymbol) LT.setFocusSymbol(curSym);
   const key = curSym+curTf;
@@ -702,13 +729,13 @@ async function sendOrder(side){
   try { r = await api('/api/order', body); }
   catch(e) { $('oerr').textContent = 'Connection hiccup: the order was NOT confirmed. Check Trade → Positions before trying again.'; refresh(); return; }
   if (!r.ok) { $('oerr').textContent = r.error; return; }
-  closeSheet(); toast(`#${r.position.ticket} ${side} ${r.position.lots} ${r.position.symbol} @ ${r.position.open_price}`); refresh();
+  closeSheet(); toast(`Opened #${r.position.ticket}`); refresh();
 }
 async function closePos(t){
   if (!confirm('Close position #'+t+' at market?')) return;
   let r;
   try { r = await api('/api/close', {ticket:t}); } catch(e) { toast('Connection hiccup: close not confirmed. Check the position and try again.'); refresh(); return; }
-  toast(r.ok ? `Closed #${t}: P/L ${money(r.deal.profit)}` : r.error); openTicket = null; refresh();
+  toast(r.ok ? `Closed ${money(r.deal.profit)}` : r.error); openTicket = null; refresh();
 }
 function openModify(ticket){
   if (!S) return;
