@@ -20,11 +20,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Stage site
         run: |
-          mkdir -p _site
+          mkdir -p _site/fonts
           cp index.html engine.js config.js lwc.js sw.js manifest.webmanifest .nojekyll README.md _site/
           base64 -d icon-180.b64 > _site/icon-180.png
           base64 -d icon-192.b64 > _site/icon-192.png
           base64 -d icon-512.b64 > _site/icon-512.png
+          base64 -d fonts/pt-sans-narrow-latin-400.woff2.b64 > _site/fonts/pt-sans-narrow-latin-400.woff2
+          base64 -d fonts/pt-sans-narrow-latin-700.woff2.b64 > _site/fonts/pt-sans-narrow-latin-700.woff2
+          cp fonts/OFL.txt _site/fonts/
       - uses: actions/configure-pages@v5
         with:
           enablement: true
