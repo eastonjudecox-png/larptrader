@@ -1,0 +1,361 @@
+/* LarpTrader standalone engine: everything the Python server/account/data code did, running in the browser.
+   Paper trading only. State lives in localStorage; prices come from keyless public CORS APIs. */
+(function () {
+'use strict';
+const CFG = window.LT_CONFIG, SPEC = CFG.symbols, SYMS = Object.keys(SPEC);
+const KEY = 'larptrader.v1', ARCH = 'larptrader.archive.v1';
+// Index proxies: Binance QQQ / SPY perps x a fixed ratio calibrated to NDX / DJIA futures (Dec 2 2026)
+const NAS_RATIO = 41.11, US30_RATIO = 69.14;
+const CB_IDS = {}; SYMS.forEach(s => { if (SPEC[s].kind === 'crypto') CB_IDS[s] = SPEC[s].base + '-USD'; });
+const nowS = () => Date.now() / 1000;
+const iso = ts => new Date((ts == null ? Date.now() : ts * 1000)).toISOString();
+const rnd = (x, d) => Number(Number(x).toFixed(d));
+
+// ---------------- contract maths (port of symbols.py) ----------------
+const point = sp => Math.pow(10, -sp.digits);
+const spreadOf = sp => sp.spread_points * point(sp);
+function bidAsk(sp, mid) { const h = spreadOf(sp) / 2; return [rnd(mid - h, sp.digits), rnd(mid + h, sp.digits)]; }
+const toUsd = (sp, amt, px) => sp.quote === 'USD' ? amt : amt / px;
+function profitUsd(sp, side, lots, o, c) { const d = side === 'buy' ? c - o : o - c; return toUsd(sp, d * sp.contract * lots, c); }
+function notionalUsd(sp, lots, px) { const u = sp.contract * lots; return sp.base === 'USD' ? u : u * px; }
+const marginUsd = (sp, lots, px, lev) => notionalUsd(sp, lots, px) / lev;
+
+// ---------------- state ----------------
+function newState() {
+  const a = CFG.account;
+  return { login: a.login, server: a.server, currency: a.currency, leverage: a.leverage,
+    balance: a.starting_balance, deposit: a.starting_balance, positions: [], history: [], next_ticket: 10000001,
+    last_check: null, created: iso() };
+}
+let ST;
+function load() {
+  try { const j = localStorage.getItem(KEY); if (j) { const s = JSON.parse(j); if (s && Array.isArray(s.positions)) return s; } } catch (e) {}
+  return newState();
+}
+let saveFail = false;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(ST)); saveFail = false; } catch (e) { saveFail = true; } }
+ST = load(); save();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+// ---------------- quotes ----------------
+const Q = {}; SYMS.forEach(s => { Q[s] = { status: 'loading…', digits: SPEC[s].digits, kind: SPEC[s].kind }; });
+let qTime = null, lastAnyTick = 0;
+function marketOpen(kind) {
+  if (kind === 'crypto') return true;
+  const d = new Date(), day = d.getUTCDay(), h = d.getUTCHours() + d.getUTCMinutes() / 60;
+  if (day === 6) return false;
+  if (day === 5 && h >= 22) return false;
+  if (day === 0 && h < 22) return false;
+  return true;
+}
+function put(sym, mid, src, label, hl) {
+  if (!(mid > 0) || !isFinite(mid)) return;
+  const sp = SPEC[sym], q = Q[sym], t = nowS();
+  const prev = q.mid;
+  const [bid, ask] = bidAsk(sp, mid);
+  if (prev != null) q.dir = mid > prev ? 1 : (mid < prev ? -1 : (q.dir || 0)); else q.dir = 0;
+  q.mid = mid; q.bid = bid; q.ask = ask; q.spread = sp.spread_points; q.digits = sp.digits; q.kind = sp.kind;
+  q.ts = t; q.time = iso(t); q.src = src; q.label = label;
+  q.status = marketOpen(sp.kind) ? 'live' : 'closed';
+  if (hl && q._seeded !== true) { q.low = hl[0]; q.high = hl[1]; q._seeded = true; }
+  if (q.low == null || mid < q.low) q.low = mid;
+  if (q.high == null || mid > q.high) q.high = mid;
+  qTime = iso(t); lastAnyTick = Date.now();
+  scheduleStops();
+}
+function touch(sym) { const q = Q[sym]; if (q && q.mid != null) { q.ts = nowS(); q.time = iso(q.ts); q.status = marketOpen(q.kind) ? 'live' : 'closed'; lastAnyTick = Date.now(); } }
+const mids = () => { const m = {}; SYMS.forEach(s => { if (Q[s].mid != null) m[s] = Q[s].mid; }); return m; };
+
+// ---------------- network ----------------
+async function getJSON(url, ms) {
+  const c = new AbortController(), to = setTimeout(() => c.abort(), ms || 7000);
+  try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); }
+  finally { clearTimeout(to); }
+}
+const fresh = (sym, sec) => Q[sym].ts != null && nowS() - Q[sym].ts < sec;
+
+// Kraken: EUR/GBP/AUD/CAD/CHF + PAXG (gold fallback) + XBT JPY/USD (USDJPY fallback)
+const KMAP = { EURUSD: 'ZEURZUSD', GBPUSD: 'ZGBPZUSD', AUDUSD: 'AUDUSD', USDCAD: 'ZUSDZCAD', USDCHF: 'USDCHF' };
+const kr = { paxg: null, jpy: null, jpyUsd: null };
+async function pollKraken() {
+  const j = await getJSON('https://api.kraken.com/0/public/Ticker?pair=EURUSD,GBPUSD,AUDUSD,USDCAD,USDCHF,PAXGUSD,XBTJPY,XBTUSD');
+  const r = j.result || {};
+  const mid = v => { const b = +v.b[0], a = +v.a[0], l = +v.c[0], m = (a + b) / 2; return (a - b) / m < 0.0008 ? m : l; };
+  for (const s in KMAP) { const v = r[KMAP[s]]; if (v) put(s, mid(v), 'kraken', 'Kraken ~2s', [+v.l[1], +v.h[1]]); }
+  if (r.PAXGUSD) kr.paxg = mid(r.PAXGUSD);
+  if (r.XXBTZJPY && r.XXBTZUSD) kr.jpy = mid(r.XXBTZJPY) / mid(r.XXBTZUSD);
+}
+// Binance spot BTCJPY / BTCUSDT -> USDJPY
+async function pollJPY() {
+  const j = await getJSON('https://api.binance.com/api/v3/ticker/bookTicker?symbols=' + encodeURIComponent('["BTCJPY","BTCUSDT"]'));
+  const m = {}; j.forEach(x => { m[x.symbol] = (+x.bidPrice + +x.askPrice) / 2; });
+  if (m.BTCJPY && m.BTCUSDT) put('USDJPY', m.BTCJPY / m.BTCUSDT, 'binance', 'BTCJPY÷BTCUSDT ~2s');
+}
+// Binance USD-M futures: XAUUSDT (spot gold perp), QQQUSDT, SPYUSDT (index proxies)
+async function fbook(sym) { const j = await getJSON('https://fapi.binance.com/fapi/v1/ticker/bookTicker?symbol=' + sym); return (+j.bidPrice + +j.askPrice) / 2; }
+async function pollFut() {
+  const [g, q, s] = await Promise.allSettled([fbook('XAUUSDT'), fbook('QQQUSDT'), fbook('SPYUSDT')]);
+  if (g.status === 'fulfilled') put('XAUUSD', g.value, 'binance', 'Binance gold perp ~2s');
+  if (q.status === 'fulfilled') put('NAS100', q.value * NAS_RATIO, 'proxy', 'QQQ proxy ~2s');
+  if (s.status === 'fulfilled') put('US30', s.value * US30_RATIO, 'proxy', 'SPY proxy ~2s');
+}
+function applyFallbacks() {
+  if (!fresh('XAUUSD', 15) && kr.paxg) put('XAUUSD', kr.paxg, 'kraken', 'PAXG (Kraken) ~2s');
+  if (!fresh('USDJPY', 15) && kr.jpy) put('USDJPY', kr.jpy, 'kraken', 'XBT cross (Kraken) ~2s');
+}
+async function seedHL() {
+  for (const [sym, tk] of [['XAUUSD', 'XAUUSDT'], ['NAS100', 'QQQUSDT'], ['US30', 'SPYUSDT']]) {
+    getJSON('https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=' + tk).then(j => {
+      const k = sym === 'NAS100' ? NAS_RATIO : (sym === 'US30' ? US30_RATIO : 1), q = Q[sym];
+      q.low = +j.lowPrice * k; q.high = +j.highPrice * k; q._seeded = true;
+    }).catch(() => {});
+  }
+  // USDJPY has no 24h stats endpoint: derive the day range from the last 24 hourly bars of the BTCJPY/BTCUSDT cross
+  jpyCandles('H1').then(b => { const l = b.slice(-24); if (l.length) { const q = Q.USDJPY; q.low = Math.min(...l.map(x => x.low)); q.high = Math.max(...l.map(x => x.high)); q._seeded = true; } }).catch(() => {});
+}
+// Coinbase Exchange WebSocket (live ticks) with REST fallback
+let ws = null, wsAlive = 0; const bootT = Date.now();
+function openWS() {
+  if (ws && ws.readyState <= 1) return;
+  try { ws = new WebSocket('wss://ws-feed.exchange.coinbase.com'); } catch (e) { return; }
+  const rev = {}; Object.keys(CB_IDS).forEach(s => rev[CB_IDS[s]] = s);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'subscribe', product_ids: Object.values(CB_IDS), channels: ['ticker', 'heartbeat'] }));
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    const s = rev[m.product_id]; if (!s) return;
+    wsAlive = Date.now();
+    if (m.type === 'ticker') { const b = +m.best_bid, a = +m.best_ask; if (+m.low_24h > 0) { Q[s].low = +m.low_24h; Q[s].high = +m.high_24h; } put(s, b > 0 && a > 0 ? (a + b) / 2 : +m.price, 'coinbase-ws', 'live ticks'); }
+    else if (m.type === 'heartbeat') touch(s);
+  };
+  ws.onclose = ws.onerror = () => { ws = null; };
+}
+async function pollCoinbaseRest() {
+  if (Date.now() - wsAlive < 12000 || Date.now() - bootT < 10000) return;
+  for (const s of Object.keys(CB_IDS)) {   // sequential + spaced: Coinbase rate-limits bursts
+    try { const j = await getJSON('https://api.exchange.coinbase.com/products/' + CB_IDS[s] + '/ticker'); const b = +j.bid, a = +j.ask; put(s, b > 0 && a > 0 ? (a + b) / 2 : +j.price, 'coinbase-rest', 'Coinbase ~6s'); } catch (e) {}
+    await new Promise(r => setTimeout(r, 150));
+  }
+}
+let timers = [];
+function tickLoop(fn, ms) { let busy = false; const id = setInterval(async () => { if (document.hidden || busy) return; busy = true; try { await fn(); } catch (e) {} busy = false; }, ms); timers.push(id); (async () => { busy = true; try { await fn(); } catch (e) {} busy = false; })(); }
+function startFeeds() {
+  openWS(); seedHL();
+  tickLoop(pollKraken, 2000); tickLoop(pollJPY, 2000); tickLoop(pollFut, 2000);
+  tickLoop(async () => { applyFallbacks(); openWS(); }, 3000);
+  tickLoop(pollCoinbaseRest, 5000);
+}
+
+// ---------------- account (port of account.py) ----------------
+function posProfit(p, m) {
+  const mid = m[p.symbol] != null ? m[p.symbol] : (p.last_mid != null ? p.last_mid : p.open_price);
+  p.last_mid = mid; const sp = SPEC[p.symbol], [bid, ask] = bidAsk(sp, mid);
+  p.current = p.side === 'buy' ? bid : ask;
+  p.profit = rnd(profitUsd(sp, p.side, p.lots, p.open_price, p.current), 2); return p.profit;
+}
+function metrics(m) {
+  let floating = 0, margin = 0;
+  ST.positions.forEach(p => { floating += posProfit(p, m); const mm = m[p.symbol] != null ? m[p.symbol] : (p.last_mid != null ? p.last_mid : p.open_price); margin += marginUsd(SPEC[p.symbol], p.lots, mm, ST.leverage); });
+  const eq = ST.balance + floating;
+  return { balance: rnd(ST.balance, 2), equity: rnd(eq, 2), margin: rnd(margin, 2), free_margin: rnd(eq - margin, 2), floating: rnd(floating, 2),
+    margin_level: margin > 0 ? rnd(100 * eq / margin, 2) : null };
+}
+function openPos(sym, side, lots, sl, tp, mid, t, mode) {
+  const sp = SPEC[sym], [bid, ask] = bidAsk(sp, mid), price = side === 'buy' ? ask : bid, d = sp.digits;
+  const p = { ticket: ST.next_ticket, symbol: sym, side, lots, open_time: t, open_price: price, sl: rnd(sl, d), tp: rnd(tp, d), mode, last_mid: mid };
+  ST.next_ticket++; ST.positions.push(p); save(); return p;
+}
+function closePos(p, price, t, why) {
+  const sp = SPEC[p.symbol], pnl = rnd(profitUsd(sp, p.side, p.lots, p.open_price, price), 2);
+  ST.balance = rnd(ST.balance + pnl, 2);
+  ST.positions.splice(ST.positions.indexOf(p), 1);
+  const deal = {}; ['ticket', 'symbol', 'side', 'lots', 'open_time', 'open_price', 'sl', 'tp', 'mode'].forEach(k => deal[k] = p[k]);
+  Object.assign(deal, { close_time: t, close_price: price, profit: pnl, exit: why });
+  ST.history.push(deal); save(); return deal;
+}
+// tick-level SL/TP on live prices
+let stopsQueued = false;
+function scheduleStops() { if (stopsQueued) return; stopsQueued = true; setTimeout(() => { stopsQueued = false; tickStops(); }, 50); }
+function tickStops() {
+  if (!ST.positions.length) return;
+  let changed = false;
+  ST.positions.slice().forEach(p => {
+    const q = Q[p.symbol]; if (!q || q.status !== 'live' || q.bid == null || !fresh(p.symbol, 120)) return;
+    const d = SPEC[p.symbol].digits;
+    if (p.side === 'buy') { if (q.bid <= p.sl) { closePos(p, q.bid, iso(), 'SL (tick)'); changed = true; } else if (q.bid >= p.tp) { closePos(p, p.tp, iso(), 'TP (tick)'); changed = true; } }
+    else { if (q.ask >= p.sl) { closePos(p, q.ask, iso(), 'SL (tick)'); changed = true; } else if (q.ask <= p.tp) { closePos(p, p.tp, iso(), 'TP (tick)'); changed = true; } }
+  });
+  if (changed) emit();
+}
+
+// ---------------- candles ----------------
+const TFSEC = { M1: 60, M5: 300, M15: 900, M30: 1800, H1: 3600, H4: 14400, D1: 86400, W1: 604800, MN: 2592000 };
+function agg(bars, size) {
+  const out = []; let cur = null;
+  bars.forEach(b => {
+    const t = b.time - (b.time % size);
+    if (cur && cur.time === t) { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; }
+    else { cur = { time: t, open: b.open, high: b.high, low: b.low, close: b.close }; out.push(cur); }
+  });
+  return out;
+}
+function mondayUTC(t){ const d=new Date(t*1000); const day=(d.getUTCDay()+6)%7; return Math.floor(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day)/1000); }
+function monthUTC(t){ const d=new Date(t*1000); return Math.floor(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000); }
+function aggBy(bars, keyfn){
+  const out=[]; let cur=null, k=null;
+  bars.forEach(b => {
+    const nk = keyfn(b.time);
+    if (cur && k === nk) { cur.high=Math.max(cur.high,b.high); cur.low=Math.min(cur.low,b.low); cur.close=b.close; }
+    else { k=nk; cur={time:nk, open:b.open, high:b.high, low:b.low, close:b.close}; out.push(cur); }
+  });
+  return out;
+}
+const aggWeek = bars => aggBy(bars, mondayUTC);
+const aggMonth = bars => aggBy(bars, monthUTC);
+async function cbCandles(id, tf) {
+  const g = { M1: 60, M5: 300, M15: 900, M30: 900, H1: 3600, H4: 3600, D1: 86400, W1: 86400, MN: 86400 }[tf];
+  const j = await getJSON('https://api.exchange.coinbase.com/products/' + id + '/candles?granularity=' + g, 10000);
+  let bars = j.map(a => ({ time: a[0], low: a[1], high: a[2], open: a[3], close: a[4] })).sort((a, b) => a.time - b.time);
+  if (tf === 'M30') bars = agg(bars, 1800); if (tf === 'H4') bars = agg(bars, 14400);
+  if (tf === 'W1') bars = aggWeek(bars); if (tf === 'MN') bars = aggMonth(bars);
+  return bars;
+}
+async function krCandles(pair, tf) {
+  const iv = { M1: 1, M5: 5, M15: 15, M30: 30, H1: 60, H4: 240, D1: 1440, W1: 10080, MN: 21600 }[tf];
+  const j = await getJSON('https://api.kraken.com/0/public/OHLC?pair=' + pair + '&interval=' + iv, 10000);
+  const k = Object.keys(j.result).find(x => x !== 'last');
+  return j.result[k].map(a => ({ time: +a[0], open: +a[1], high: +a[2], low: +a[3], close: +a[4] }));
+}
+const BIV = { M1: '1m', M5: '5m', M15: '15m', M30: '30m', H1: '1h', H4: '4h', D1: '1d', W1: '1w', MN: '1M' };
+async function bnCandles(base, sym, tf, mult) {
+  const j = await getJSON(base + '?symbol=' + sym + '&interval=' + BIV[tf] + '&limit=500', 10000);
+  return j.map(a => ({ time: Math.floor(a[0] / 1000), open: +a[1] * mult, high: +a[2] * mult, low: +a[3] * mult, close: +a[4] * mult }));
+}
+async function jpyCandles(tf) {
+  const S = 'https://api.binance.com/api/v3/klines';
+  const [a, b] = await Promise.all([bnCandles(S, 'BTCJPY', tf, 1), bnCandles(S, 'BTCUSDT', tf, 1)]);
+  const mb = {}; b.forEach(x => mb[x.time] = x);
+  return a.filter(x => mb[x.time]).map(x => { const u = mb[x.time], o = x.open / u.open, c = x.close / u.close; return { time: x.time, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c) }; });
+}
+const FUT = 'https://fapi.binance.com/fapi/v1/klines';
+async function fetchBars(sym, tf) {
+  const sp = SPEC[sym]; let bars, src;
+  if (sp.kind === 'crypto') { bars = await cbCandles(CB_IDS[sym], tf); src = 'Coinbase'; }
+  else if (KMAP[sym]) { bars = await krCandles(sym, tf); src = 'Kraken'; }
+  else if (sym === 'USDJPY') { bars = await jpyCandles(tf); src = 'Binance BTCJPY÷BTCUSDT'; }
+  else if (sym === 'XAUUSD') { try { bars = await bnCandles(FUT, 'XAUUSDT', tf, 1); src = 'Binance gold perp'; } catch (e) { bars = await krCandles('PAXGUSD', tf); src = 'Kraken PAXG'; } }
+  else if (sym === 'NAS100') { bars = await bnCandles(FUT, 'QQQUSDT', tf, NAS_RATIO); src = 'Binance QQQ proxy'; }
+  else if (sym === 'US30') { bars = await bnCandles(FUT, 'SPYUSDT', tf, US30_RATIO); src = 'Binance SPY proxy'; }
+  const d = sp.digits;
+  return { src, bars: bars.map(b => ({ time: b.time, open: rnd(b.open, d), high: rnd(b.high, d), low: rnd(b.low, d), close: rnd(b.close, d) })) };
+}
+const CC = {};
+async function candles(sym, tf) {
+  const key = sym + tf, hit = CC[key], ttl = (tf === 'M1' || tf === 'M5') ? 20000 : 60000;
+  if (hit && Date.now() - hit.t < ttl) return hit.v;
+  let v;
+  try { const r = await fetchBars(sym, tf); v = { sym, tf, src: r.src, candles: r.bars.slice(-400) }; }
+  catch (e) { return { error: 'no data from feed right now', candles: [] }; }
+  CC[key] = { t: Date.now(), v }; return v;
+}
+
+// ---------------- catch-up: SL/TP that happened while the app was closed ----------------
+async function catchUp() {
+  if (!ST.positions.length) return;
+  const last = ST.last_check || Math.min(...ST.positions.map(p => Date.parse(p.open_time) / 1000));
+  const age = nowS() - last; if (age < 60) return;
+  const tf = age <= 3.5 * 3600 ? 'M1' : age <= 20 * 3600 ? 'M5' : age <= 60 * 3600 ? 'M15' : age <= 9 * 86400 ? 'H1' : age <= 30 * 86400 ? 'H4' : 'D1';
+  const closed = [];
+  for (const sym of [...new Set(ST.positions.map(p => p.symbol))]) {
+    let r; try { r = await fetchBars(sym, tf); } catch (e) { continue; }
+    const half = spreadOf(SPEC[sym]) / 2, d = SPEC[sym].digits;
+    for (const b of r.bars) {
+      for (const p of ST.positions.filter(x => x.symbol === sym)) {
+        const from = Math.max(last, Date.parse(p.open_time) / 1000);
+        if (b.time < from + 1 || b.time + TFSEC[tf] > nowS() + TFSEC[tf]) continue;
+        const t = iso(b.time);
+        if (p.side === 'buy') {
+          if (b.low - half <= p.sl) closed.push(closePos(p, rnd(Math.min(b.open - half, p.sl), d), t, 'SL (while away)'));
+          else if (b.high - half >= p.tp) closed.push(closePos(p, p.tp, t, 'TP (while away)'));
+        } else {
+          if (b.high + half >= p.sl) closed.push(closePos(p, rnd(Math.max(b.open + half, p.sl), d), t, 'SL (while away)'));
+          else if (b.low + half <= p.tp) closed.push(closePos(p, p.tp, t, 'TP (while away)'));
+        }
+      }
+    }
+  }
+  ST.last_check = nowS(); save();
+  if (closed.length && LT.onNotice) LT.onNotice(closed.length + ' position(s) hit SL/TP while you were away. See History.');
+  emit();
+}
+function stamp() { if (ST.positions.length) { ST.last_check = nowS(); save(); } }
+setInterval(() => { if (!document.hidden) stamp(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stamp(); else { openWS(); catchUp(); } });
+window.addEventListener('pagehide', stamp);
+
+// ---------------- the "API" the UI talks to ----------------
+const quotesCopy = () => { const o = {}; SYMS.forEach(s => { const q = Q[s], c = {}; for (const k in q) if (k[0] !== '_') c[k] = q[k]; o[s] = c; }); return o; };
+const closedPL = () => rnd(ST.history.reduce((a, x) => a + x.profit, 0), 2);
+const posView = () => ST.positions.map(p => ({ ticket: p.ticket, symbol: p.symbol, side: p.side, lots: p.lots, open_price: p.open_price, current: p.current, sl: p.sl, tp: p.tp, profit: p.profit, mode: p.mode, open_time: p.open_time }));
+function livePayload() { const m = metrics(mids()); return { quotes: quotesCopy(), quotes_time: qTime, metrics: m, positions: posView(), feed_age: (Date.now() - lastAnyTick) / 1000, save_failed: saveFail }; }
+function fail(msg) { return { ok: false, error: msg }; }
+async function api(path, body) {
+  const [route, qs] = path.split('?'), args = new URLSearchParams(qs || '');
+  if (route === '/api/state') {
+    const m = metrics(mids());
+    return { account: { login: ST.login, server: ST.server, currency: ST.currency, leverage: ST.leverage, deposit: ST.deposit }, metrics: m, positions: ST.positions,
+      history: ST.history.slice().reverse().slice(0, 200), closed_pl: closedPL(), kill_day: null, quotes: quotesCopy(), quotes_time: qTime,
+      symbols: SYMS, specs: Object.fromEntries(SYMS.map(s => [s, { contract: SPEC[s].contract, kind: SPEC[s].kind, bot: SPEC[s].bot }])), created: ST.created };
+  }
+  if (route === '/api/live') return livePayload();
+  if (route === '/api/candles') return candles(args.get('sym'), args.get('tf'));
+  if (route === '/api/order') return order(body);
+  if (route === '/api/close') return closeOrder(body);
+  if (route === '/api/reset') return reset(body);
+  throw 'net';
+}
+function order(j) {
+  const sym = j.symbol, side = j.side;
+  if (!SPEC[sym] || (side !== 'buy' && side !== 'sell')) return fail('pick a symbol and BUY or SELL');
+  const sp = SPEC[sym], lots = rnd(parseFloat(j.lots), 2), sl = parseFloat(j.sl), tp = parseFloat(j.tp);
+  if (!isFinite(lots) || !isFinite(sl) || !isFinite(tp)) return fail('lots, stop loss and take profit are all required numbers');
+  if (lots < CFG.risk.min_lots || lots > CFG.risk.max_lots) return fail(`lots must be between ${CFG.risk.min_lots} and ${CFG.risk.max_lots}`);
+  const q = Q[sym];
+  if (q.mid == null || q.status !== 'live') return fail('market closed or no live quote for this symbol');
+  if (nowS() - q.ts > (sp.kind === 'crypto' ? 60 : CFG.stale_minutes * 60)) return fail('quote is stale right now; try again in a moment');
+  const [bid, ask] = bidAsk(sp, q.mid), px = side === 'buy' ? ask : bid;
+  if (side === 'buy' && !(sl < bid && tp > px)) return fail(`for a BUY, stop loss must be below ${bid} and take profit above ${px}`);
+  if (side === 'sell' && !(sl > ask && tp < px)) return fail(`for a SELL, stop loss must be above ${ask} and take profit below ${px}`);
+  const m = metrics(mids()), need = marginUsd(sp, lots, q.mid, ST.leverage);
+  if (need > m.free_margin) return fail(`not enough free margin: needs ${need.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, free ${m.free_margin.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+  const p = openPos(sym, side, lots, sl, tp, q.mid, iso(), 'manual');
+  return { ok: true, position: p };
+}
+function closeOrder(j) {
+  const tk = parseInt(j.ticket, 10); if (!isFinite(tk)) return fail('ticket required');
+  const p = ST.positions.find(x => x.ticket === tk); if (!p) return fail('position not found (maybe already closed by SL/TP)');
+  const q = Q[p.symbol]; if (q.mid == null || q.status !== 'live') return fail("market closed or no live quote; can't close right now");
+  const [bid, ask] = bidAsk(SPEC[p.symbol], q.mid);
+  return { ok: true, deal: closePos(p, p.side === 'buy' ? bid : ask, iso(), 'manual') };
+}
+function reset(j) {
+  if (!j || j.confirm !== 'RESET') return fail('confirmation missing');
+  try { const a = JSON.parse(localStorage.getItem(ARCH) || '[]'); a.push({ archived: iso(), state: ST }); localStorage.setItem(ARCH, JSON.stringify(a.slice(-5))); } catch (e) {}
+  ST = newState(); save(); emit(); return { ok: true, message: 'reset' };
+}
+function exportState() { return JSON.stringify({ app: 'larptrader-pwa', v: 1, state: ST }); }
+function importState(txt) {
+  const j = JSON.parse(txt), s = j.state || j;
+  if (!s || !Array.isArray(s.positions) || !Array.isArray(s.history) || typeof s.balance !== 'number') throw new Error('not a LarpTrader backup');
+  ST = s; save(); emit();
+}
+
+// subscribers get a live push once a second (like the SSE stream)
+const subs = [];
+function emit() { const p = livePayload(); subs.forEach(f => { try { f(p); } catch (e) {} }); }
+setInterval(() => { if (!document.hidden) emit(); }, 1000);
+
+const LT = { api, subscribe: f => subs.push(f), exportState, importState, config: CFG, onNotice: null, symbols: SYMS };
+window.LT = LT;
+startFeeds();
+setTimeout(catchUp, 2500);
+})();

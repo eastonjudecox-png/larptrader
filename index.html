@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="LarpTrader">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<link rel="icon" href="./icon-180.png">
+<title>LarpTrader</title>
+<style>
+:root{--blue:#1e6fe8;--red:#e53935;--gray:#8e8e93;--line:#e5e5ea;--bg:#fff;--bg2:#f2f2f7;--txt:#000;--header:rgba(255,255,255,.94);--nav:rgba(247,247,247,.96);--card:#fff;--seg:#fff;--pip:#1e6fe8;--grid:#f0f0f0;--chart-txt:#333}
+html.dark{--blue:#4c8dff;--red:#ff453a;--gray:#8e8e93;--line:#2c2c2e;--bg:#000;--bg2:#1c1c1e;--txt:#fff;--header:rgba(28,28,30,.94);--nav:rgba(28,28,30,.96);--card:#1c1c1e;--seg:#2c2c2e;--pip:#4c8dff;--grid:#222;--chart-txt:#ddd;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;font-size:15px}
+header{position:sticky;top:0;z-index:5;background:var(--header);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:calc(env(safe-area-inset-top) + 6px) 16px 8px;border-bottom:.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;min-height:44px}
+header h1{font-size:17px;font-weight:600;margin:0;flex:1;text-align:center;letter-spacing:-.2px}
+header .side{min-width:64px;color:var(--blue);font-size:17px;font-weight:400}
+header .side.r{text-align:right;font-size:28px;font-weight:300;line-height:22px;cursor:pointer}
+header .side.l{cursor:pointer}
+main{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+.tab{display:none}.tab.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--nav);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:.5px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:5px 0 3px;color:var(--gray);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:500}
+nav button svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--blue)}
+.row{display:flex;align-items:center;padding:9px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
+.q .sym{flex:1;min-width:0}.q .sym b{font-size:17px;font-weight:600;display:block;letter-spacing:-.2px}.q .sym small{color:var(--gray);font-size:11px;font-weight:400}
+.q .px{width:112px;text-align:right}.q .px .big{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+.q .px .pip{font-size:15px;font-weight:700;vertical-align:2px;margin-left:1px}
+.q .px small{display:block;color:var(--gray);font-size:11px;font-variant-numeric:tabular-nums}
+.q.simple .px{width:auto;flex:1}
+.q.long .px{width:auto;flex:none;margin-left:8px}.q.long .px .big{font-size:14px}.q.long .px .pip{font-size:11px}.q.long .px small{font-size:10px}.q.long .sym{min-width:0}
+.up{color:var(--blue)}.dn{color:var(--red)}.muted{color:var(--gray)}
+.arrow{font-size:11px;margin-right:1px}
+.kv{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
+.kv span:last-child{font-variant-numeric:tabular-nums;font-weight:500}
+.sec{background:var(--bg2);color:var(--gray);font-size:13px;padding:16px 16px 6px;text-transform:uppercase;letter-spacing:.4px;font-weight:400}
+.pos{padding:10px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
+.pos .t{display:flex;justify-content:space-between}.pos .t b{font-size:15px}
+.pos .s{display:flex;justify-content:space-between;color:var(--gray);font-size:12px;margin-top:3px}
+.pos .pl{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.pos .acts{display:none;margin-top:8px}.pos.open .acts{display:flex;gap:8px}
+.btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;color:#fff;background:var(--blue)}
+.btn.red{background:var(--red)}.btn.gray{background:#c7c7cc;color:#000}.btn.wide{width:100%}
+html.dark .btn.gray{background:#3a3a3c;color:#fff}
+.pills{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;scrollbar-width:none;background:var(--bg)}
+.pills::-webkit-scrollbar{display:none}
+.pill{border:.5px solid var(--line);background:var(--card);color:var(--txt);border-radius:16px;padding:5px 11px;font-size:13px;white-space:nowrap}
+.pill.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.ctools{display:flex;align-items:center;gap:4px;padding:0 12px 6px;background:var(--bg)}
+.ctools button{border:.5px solid var(--line);background:var(--card);color:var(--txt);border-radius:8px;padding:5px 9px;font-size:12px;font-weight:500}
+.ctools button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#chart{height:calc(100vh - 360px);min-height:240px;background:var(--bg)}
+.trade-bar{display:flex;align-items:stretch;gap:8px;padding:8px 12px;background:var(--bg)}
+.trade-bar button{flex:1;border:0;border-radius:8px;color:#fff;padding:7px 8px;font-weight:700;font-size:13px;letter-spacing:.2px}
+.trade-bar button small{display:block;font-size:15px;font-weight:600;opacity:1;font-variant-numeric:tabular-nums;margin-top:1px}
+.trade-bar .sell{background:var(--red)}.trade-bar .buy{background:var(--blue)}
+.trade-bar .spr{align-self:center;color:var(--gray);font-size:12px;width:40px;text-align:center;font-variant-numeric:tabular-nums}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:10;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--card);color:var(--txt);border-radius:14px 14px 0 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .25s}
+.sheet.on{transform:none}.sheet-bg.on{display:block}
+.sheet .grab{width:36px;height:5px;border-radius:3px;background:#c7c7cc;margin:0 auto 10px}
+.sheet h2{margin:0 0 8px;font-size:17px;text-align:center;font-weight:600}
+.field{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:.5px solid var(--line)}
+.field input,.field select{font-size:17px;border:0;text-align:right;width:55%;background:none;color:var(--blue);-webkit-appearance:none}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:36px;height:30px;border-radius:8px;border:.5px solid var(--line);background:var(--bg2);color:var(--blue);font-size:20px;line-height:1}
+.err{color:var(--red);font-size:13px;min-height:18px;margin:6px 0}
+.toggle{position:relative;width:51px;height:31px;background:#e9e9eb;border-radius:16px;transition:.2s;flex:none}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:.2s}
+.toggle.on{background:#34c759}.toggle.on::after{left:22px}
+.note{color:var(--gray);font-size:12px;padding:10px 16px}
+.conn{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);z-index:21;background:#ff9f0a;color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:12px;display:none;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.conn.on{display:block}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 60px);transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;z-index:20;display:none;max-width:90%}
+.segs{display:flex;margin:10px 16px 8px;background:var(--bg2);border-radius:9px;padding:2px}
+.segs button{flex:1;border:0;background:transparent;color:var(--txt);padding:7px 4px;font-size:13px;font-weight:600;border-radius:7px}
+.segs button.on{background:var(--seg);box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 1px 4px rgba(0,0,0,.16)}
+.hfoot{border-top:.5px solid var(--line);margin-top:8px;padding-bottom:8px}
+#lock{position:fixed;inset:0;z-index:40;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 24px) 32px env(safe-area-inset-bottom);text-align:center}
+#lock.on{display:flex}
+#lock img{width:86px;height:86px;border-radius:20px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#lock h2{font-size:22px;margin:18px 0 6px;font-weight:700}
+#lock p{color:var(--gray);margin:0 0 22px;font-size:14px}
+#lock input{font-size:28px;letter-spacing:10px;text-align:center;border:0;border-bottom:2px solid var(--line);width:220px;background:transparent;color:var(--txt);padding:8px 0;caret-color:var(--blue);-webkit-appearance:none;appearance:none;outline:none;border-radius:0;box-shadow:none}
+#lock .err{margin:10px 0}
+#crosshair-info{position:absolute;left:10px;top:6px;z-index:2;font-size:11px;background:rgba(0,0,0,.7);color:#fff;padding:3px 7px;border-radius:4px;display:none;font-variant-numeric:tabular-nums;pointer-events:none}
+.chart-wrap{position:relative;background:var(--bg)}
+</style>
+</head>
+<body>
+<header><div class="side l" id="hl"></div><h1 id="title">Quotes</h1><div class="side r" id="hr"></div></header>
+<main>
+  <section class="tab on" id="t-quotes"><div id="quotes"></div><div class="note" id="qnote"></div></section>
+  <section class="tab" id="t-charts">
+    <div class="pills" id="sympills"></div>
+    <div class="pills" id="tfpills"></div>
+    <div class="ctools">
+      <button type="button" id="btn-xhair" onclick="toggleXhair()">Crosshair</button>
+      <span class="muted" style="font-size:11px;margin-left:auto" id="cnote"></span>
+    </div>
+    <div class="chart-wrap"><div id="crosshair-info"></div><div id="chart"></div></div>
+    <div class="trade-bar">
+      <button class="sell" onclick="openOrder(curSym,'sell')">SELL<small id="cbid">-</small></button>
+      <div class="spr" id="cspr">-</div>
+      <button class="buy" onclick="openOrder(curSym,'buy')">BUY<small id="cask">-</small></button>
+    </div>
+  </section>
+  <section class="tab" id="t-trade"><div id="metrics"></div><div class="sec" id="postitle">Positions</div><div id="positions"></div><div class="sec">Orders</div><div class="note" id="pendnote">No pending orders</div></section>
+  <section class="tab" id="t-history">
+    <div class="segs" id="hsegs">
+      <button type="button" data-h="positions" class="on" onclick="setHist('positions')">Positions</button>
+      <button type="button" data-h="orders" onclick="setHist('orders')">Orders</button>
+      <button type="button" data-h="deals" onclick="setHist('deals')">Deals</button>
+    </div>
+    <div id="deals"></div>
+    <div class="hfoot" id="hsum"></div>
+  </section>
+  <section class="tab" id="t-settings"><div id="settings"></div></section>
+</main>
+<nav id="nav">
+  <button data-t="quotes" class="on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Quotes</button>
+  <button data-t="charts"><svg viewBox="0 0 24 24"><path d="M6 4v16M6 8h-2v6h4V8zM12 3v18M10 7h4v8h-4zM18 6v12M16 9h4v5h-4z"/></svg>Charts</button>
+  <button data-t="trade"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Trade</button>
+  <button data-t="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+  <button data-t="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</nav>
+
+<div class="sheet-bg" id="sheetbg" onclick="closeSheet()"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <h2 id="otitle">New Order</h2>
+  <div class="field"><span>Symbol</span><select id="osym" onchange="fillOrder()"></select></div>
+  <div class="field"><span>Type</span><span id="otype" style="color:var(--blue)">Instant Execution</span></div>
+  <div class="field"><span>Volume</span><div class="stepper"><button type="button" onclick="stepLots(-1)">−</button><input id="olots" inputmode="decimal" value="0.01" style="width:64px;text-align:center"><button type="button" onclick="stepLots(1)">+</button></div></div>
+  <div class="field"><span>Stop Loss</span><input id="osl" inputmode="decimal" placeholder="optional"></div>
+  <div class="field"><span>Take Profit</span><input id="otp" inputmode="decimal" placeholder="optional"></div>
+  <div class="field"><span class="muted" id="oinfo">-</span><span class="muted" id="omargin"></span></div>
+  <div class="err" id="oerr"></div>
+  <div style="display:flex;gap:10px">
+    <button class="btn red" style="flex:1;padding:10px 8px" onclick="sendOrder('sell')">Sell by Market<br><span id="obid" style="font-weight:600"></span></button>
+    <button class="btn" style="flex:1;padding:10px 8px" onclick="sendOrder('buy')">Buy by Market<br><span id="oask" style="font-weight:600"></span></button>
+  </div>
+  <p class="note" style="padding:8px 0 0;text-align:center">Paper money only. Stop Loss and Take Profit default to about 0.5% / 1% away from the price.</p>
+</div>
+<div class="toast" id="toast"></div><div class="conn" id="conn">reconnecting…</div>
+<div id="lock">
+  <img src="./icon-180.png" alt="">
+  <h2>LarpTrader</h2>
+  <p>Enter your passcode</p>
+  <input id="lockpin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••">
+  <div class="err" id="lockerr"></div>
+  <button class="btn wide" style="margin-top:18px;max-width:220px" onclick="tryUnlock()">Unlock</button>
+</div>
+
+<script src="./lwc.js"></script>
+<script src="./config.js"></script>
+<script src="./engine.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let S = null, tab = 'quotes', curSym = 'EURUSD', curTf = 'H1', chart, series, lastChartKey = '', openTicket = null;
+let histTab = 'positions', xhair = false, bidLine = null, askLine = null;
+const PREF_KEY = 'larptrader.prefs.v1', PASS_KEY = 'larptrader.pass.v1', UNLOCK_KEY = 'larptrader.unlocked';
+const prefs = (()=>{ try { return Object.assign({theme:'light', quotes:'advanced'}, JSON.parse(localStorage.getItem(PREF_KEY)||'{}')); } catch(e){ return {theme:'light', quotes:'advanced'}; } })();
+function savePrefs(){ try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch(e){} }
+function applyTheme(){
+  document.documentElement.classList.toggle('dark', prefs.theme==='dark');
+  const dark = prefs.theme==='dark';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#000000' : '#ffffff';
+  document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]').content = dark ? 'black-translucent' : 'default';
+  if (chart) chart.applyOptions({layout:{background:{color:dark?'#000':'#fff'}, textColor:dark?'#ddd':'#333'},
+    grid:{vertLines:{color:dark?'#222':'#f0f0f0'},horzLines:{color:dark?'#222':'#f0f0f0'}},
+    rightPriceScale:{borderColor:dark?'#333':'#ddd'}, timeScale:{borderColor:dark?'#333':'#ddd'}});
+}
+applyTheme();
+const TITLES = {quotes:'Quotes', charts:'Charts', trade:'Trade', history:'History', settings:'Settings'};
+function pipette(px, d){
+  const n = Number(px).toFixed(d);
+  if (d < 2) return n;
+  return n.slice(0,-1) + '<span class="pip">' + n.slice(-1) + '</span>';
+}
+const fmt = (x, d=2) => (x==null||isNaN(x)) ? '—' : Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const tm = s => s ? new Date(String(s).replace(' ','T')).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '';
+const dt = s => s ? new Date(s.replace(' ','T').replace(/\+00:00$/,'Z')).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
+// Local "API": the engine runs in this page (no server). Same call shapes as the original app.
+async function api(path, body){ return LT.api(path, body); }
+function setTab(t){
+  tab = t; document.querySelectorAll('.tab').forEach(e => e.classList.toggle('on', e.id === 't-'+t));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  $('title').textContent = TITLES[t];
+  $('hr').textContent = (t==='trade'||t==='quotes'||t==='charts') ? '+' : '';
+  if (t==='quotes') $('hl').textContent = prefs.quotes==='simple' ? 'Advanced' : 'Simple';
+  else if (t==='charts') $('hl').textContent = curSym;
+  else $('hl').textContent = '';
+  if (t === 'charts') loadChart(true);
+  render();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.t));
+$('hr').onclick = () => openOrder(curSym, null);
+$('hl').onclick = () => { if (tab==='quotes') { prefs.quotes = prefs.quotes==='simple'?'advanced':'simple'; savePrefs(); setTab('quotes'); } };
+function toggleQView(){ prefs.quotes = prefs.quotes==='simple'?'advanced':'simple'; savePrefs(); setTab('quotes'); }
+
+const TFSEC = {M1:60,M5:300,M15:900,M30:1800,H1:3600,H4:14400,D1:86400,W1:604800,MN:2592000};
+const RATE = q => q.label || q.src || '';
+function render(){ renderLive(); renderFull(); }
+function renderLive(){
+  if (!S) return;
+  const Q = S.quotes;
+  // Quotes
+  let lastKind = null;
+  $('quotes').innerHTML = S.symbols.map(s => {
+    const k = (S.specs && S.specs[s] && S.specs[s].bot === false) ? 'crypto' : 'main';
+    const head = k !== lastKind ? `<div class="sec">${k==='main'?'Forex, metals, indices, BTC':'Crypto & meme coins'}</div>` : ''; lastKind = k;
+    return head + quoteRow(s);
+  }).join('');
+  $('qnote').innerHTML = `Crypto: Coinbase live ticks · Forex: Kraken (~2 s) · USDJPY: Binance BTCJPY÷BTCUSDT · Gold: Binance gold perp · NAS100 / US30: QQQ / SPY proxies (not the real indices). Bid/ask = real mid ± fixed spread. ${streamOk?'<span class=up>● live</span>':'<span class=dn>● waiting for prices</span>'} ${tm(S.quotes_time)}`;
+  renderTradeLive(); chartTick();
+  if ($('sheet').classList.contains('on')) updOrderPx();
+}
+function quoteRow(s){
+  const Q = S.quotes;
+  const q = Q[s] || {}; if (q.bid == null) return `<div class="row q"><div class="sym"><b>${s}</b><small>${q.status||'loading…'}</small></div></div>`;
+  const c = q.dir < 0 ? 'dn' : 'up', ar = q.dir < 0 ? '▼' : (q.dir > 0 ? '▲' : '');
+  const simple = prefs.quotes === 'simple';
+  const lo = (q.low != null) ? q.low.toFixed(q.digits) : '—', hi = (q.high != null) ? q.high.toFixed(q.digits) : '—';
+  return `<div class="row q ${simple?'simple':''} ${q.digits >= 8 ? 'long' : ''}" onclick="curSym='${s}';setTab('charts')" oncontextmenu="event.preventDefault();curSym='${s}';openOrder('${s}',null)">
+    <div class="sym"><b>${s}</b>${simple?'':`<small>${tm(q.time)} · Spread: ${q.spread}${q.status!=='live'?' · <span class="dn">closed</span>':''} · ${RATE(q)}</small>`}</div>
+    <div class="px"><div class="big ${c}"><span class="arrow">${ar}</span>${pipette(q.bid,q.digits)}</div>${simple?'':`<small>L: ${lo}</small>`}</div>
+    <div class="px"><div class="big ${c}">${pipette(q.ask,q.digits)}</div>${simple?'':`<small>H: ${hi}</small>`}</div></div>`;
+}
+function renderTradeLive(){
+  const Q = S.quotes;
+  const cq = Q[curSym] || {};
+  if (cq.bid != null){ $('cbid').textContent = cq.bid.toFixed(cq.digits); $('cask').textContent = cq.ask.toFixed(cq.digits); $('cspr').textContent = cq.spread; }
+  const m = S.metrics;
+  $('metrics').innerHTML = [['Balance',fmt(m.balance)],['Equity',fmt(m.equity)],['Margin',fmt(m.margin)],['Free Margin',fmt(m.free_margin)],['Margin Level (%)', m.margin_level? fmt(m.margin_level):'—']]
+    .map(([k,v]) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`).join('')
+    + `<div class="kv"><span>Floating P/L</span><span class="${m.floating<0?'dn':'up'}">${fmt(m.floating)}</span></div>`
+    + (S.kill_day ? `<div class="note dn">Daily loss limit hit (${S.kill_day}): bot opens no new trades today.</div>` : '');
+  $('postitle').textContent = `Positions (${S.positions.length})`;
+  $('positions').innerHTML = S.positions.length ? S.positions.map(p => {
+    const d = (Q[p.symbol]||{}).digits ?? 5;
+    return `<div class="pos ${openTicket===p.ticket?'open':''}" onclick="openTicket=(openTicket===${p.ticket}?null:${p.ticket});render()">
+      <div class="t"><b>${p.symbol}, <span class="${p.side==='buy'?'up':'dn'}">${p.side} ${p.lots.toFixed(2)}</span></b><span class="pl ${p.profit<0?'dn':'up'}">${fmt(p.profit)}</span></div>
+      <div class="s"><span>${p.open_price.toFixed(d)} → ${(p.current??p.open_price).toFixed(d)}</span><span>${p.mode==='manual'?'manual':'bot · '+p.mode}</span></div>
+      <div class="s"><span>S/L: ${p.sl.toFixed(d)}   T/P: ${p.tp.toFixed(d)}</span><span>#${p.ticket} · ${dt(p.open_time)}</span></div>
+      <div class="acts"><button class="btn red wide" onclick="event.stopPropagation();closePos(${p.ticket})">Close position at market</button></div></div>`;
+  }).join('') : '<div class="note">No open positions. Tap + to place a paper order, or wait for the bot.</div>';
+}
+function setHist(t){
+  histTab = t;
+  document.querySelectorAll('#hsegs button').forEach(b => b.classList.toggle('on', b.dataset.h===t));
+  renderFull();
+}
+function renderFull(){
+  if (!S || !S.history) return;
+  const Q = S.quotes;
+  const wins = S.history.filter(x=>x.profit>0).length;
+  const rows = [];
+  if (!S.history.length) {
+    $('deals').innerHTML = '<div class="note">No closed ' + histTab + ' yet.</div>';
+  } else if (histTab === 'orders') {
+    S.history.forEach(x => {
+      const d = (Q[x.symbol]||{}).digits ?? 5;
+      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="muted">Filled</span></div>
+        <div class="s"><span>${x.open_price.toFixed(d)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
+      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="muted">Filled</span></div>
+        <div class="s"><span>${x.close_price.toFixed(d)} · ${x.exit||''}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
+    });
+    $('deals').innerHTML = rows.join('');
+  } else if (histTab === 'deals') {
+    S.history.forEach(x => {
+      const d = (Q[x.symbol]||{}).digits ?? 5;
+      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">in ${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl">0.00</span></div>
+        <div class="s"><span>${x.open_price.toFixed(d)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
+      const sl = /SL/i.test(x.exit||''), tp = /TP/i.test(x.exit||'');
+      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">out ${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="pl ${x.profit<0?'dn':'up'}">${fmt(x.profit)}</span></div>
+        <div class="s"><span>${x.close_price.toFixed(d)}${sl?' · SL':tp?' · TP':''}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
+    });
+    $('deals').innerHTML = rows.join('');
+  } else {
+    $('deals').innerHTML = S.history.map(x => {
+      const d = (Q[x.symbol]||{}).digits ?? 5;
+      return `<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl ${x.profit<0?'dn':'up'}">${fmt(x.profit)}</span></div>
+        <div class="s"><span>${x.open_price.toFixed(d)} → ${x.close_price.toFixed(d)}</span><span>${x.exit||''}${x.mode==='manual'?' · manual':''}</span></div>
+        <div class="s"><span>#${x.ticket}</span><span>${dt(x.close_time)}</span></div></div>`;
+    }).join('');
+  }
+  if (histTab === 'orders') {
+    const n = S.history.length * 2;
+    $('hsum').innerHTML = `<div class="kv"><span>Orders</span><span>${n}</span></div><div class="kv"><span>Filled</span><span>${n}</span></div><div class="kv"><span>Canceled</span><span>0</span></div>`;
+  } else if (histTab === 'deals') {
+    $('hsum').innerHTML = `<div class="kv"><span>Deposit</span><span>${fmt(S.account.deposit)}</span></div>
+      <div class="kv"><span>Profit</span><span class="${S.closed_pl<0?'dn':'up'}">${fmt(S.closed_pl)}</span></div>
+      <div class="kv"><span>Swap</span><span>0.00</span></div>
+      <div class="kv"><span>Commission</span><span>0.00</span></div>
+      <div class="kv"><span>Balance</span><span>${fmt((S.metrics&&S.metrics.balance)||S.account.deposit)}</span></div>`;
+  } else {
+    $('hsum').innerHTML = `<div class="kv"><span>Profit</span><span class="${S.closed_pl<0?'dn':'up'}">${fmt(S.closed_pl)} USD</span></div>
+      <div class="kv"><span>Positions</span><span>${S.history.length} (${wins} wins)</span></div>
+      <div class="kv"><span>Deposit</span><span>${fmt(S.account.deposit)}</span></div>`;
+  }
+  const locked = !!localStorage.getItem(PASS_KEY);
+  $('settings').innerHTML = `<div class="sec">Account</div>
+    <div class="kv"><span>Login</span><span>${S.account.login}</span></div>
+    <div class="kv"><span>Server</span><span>${S.account.server}</span></div>
+    <div class="kv"><span>Leverage</span><span>1:${S.account.leverage}</span></div>
+    <div class="kv"><span>Currency</span><span>${S.account.currency}</span></div>
+    <div class="kv"><span>Started</span><span>${dt(S.created)}</span></div>
+    <div class="sec">Appearance</div>
+    <div class="kv" style="align-items:center"><span>Dark mode</span><div class="toggle ${prefs.theme==='dark'?'on':''}" onclick="toggleTheme()"></div></div>
+    <div class="kv" style="align-items:center"><span>Quotes: Advanced</span><div class="toggle ${prefs.quotes==='advanced'?'on':''}" onclick="toggleQView()"></div></div>
+    <div class="sec">Security</div>
+    <div class="kv" style="align-items:center"><span>Passcode lock</span><div class="toggle ${locked?'on':''}" onclick="togglePassUI()"></div></div>
+    <div class="note">Optional. The passcode is stored as a hash on this phone only. If you forget it, you'll have to clear the site data, which also erases your account unless you have a backup.</div>
+    <div style="padding:14px 16px"><button class="btn red wide" onclick="resetDemo()">Reset Demo Balance</button></div>
+    <div class="sec">Backup</div>
+    <div style="padding:10px 16px;display:flex;gap:8px"><button class="btn gray" style="flex:1" onclick="copyBackup()">Copy backup</button><button class="btn gray" style="flex:1" onclick="restoreBackup()">Restore backup</button></div>
+    <div class="note">Your account, positions and history live only on this phone. Copy a backup now and then; deleting the app or clearing Safari data erases it.</div>
+    <div class="sec">About</div>
+    <div class="note">LarpTrader is a paper trading demo. No broker, no real money. It is not affiliated with MetaQuotes or MetaTrader. Auto-trading is not included in this phone version. Stop losses and take profits are checked live while the app is open, and replayed from price history when you come back.</div>`;
+}
+
+async function refresh(){ try { const f = await api('/api/state'); S = Object.assign(S || {}, f); render(); return true; } catch(e){ return false; } }
+let streamOk = false;
+function applyLive(d){
+  if (!S) return;
+  const qs = d.quotes || {}; delete d.quotes;
+  S.quotes = S.quotes || {};
+  for (const k in qs) S.quotes[k] = Object.assign(S.quotes[k] || {}, qs[k]);
+  streamOk = d.feed_age < 10;
+  $('conn').classList.toggle('on', d.feed_age > 12 || !!d.save_failed);
+  $('conn').textContent = d.save_failed ? 'storage full: not saving' : 'offline: no prices';
+  Object.assign(S, d); renderLive();
+}
+LT.subscribe(applyLive);
+LT.onNotice = m => { toast(m); refresh(); };
+
+// -------- chart --------
+const TFS = ['M1','M5','M15','M30','H1','H4','D1','W1','MN'];
+function pills(){
+  $('sympills').innerHTML = (S?S.symbols:[curSym]).map(s => `<button class="pill ${s===curSym?'on':''}" onclick="curSym='${s}';$('hl').textContent='${s}';pills();loadChart(true);render()">${s}</button>`).join('');
+  $('tfpills').innerHTML = TFS.map(t => `<button class="pill ${t===curTf?'on':''}" onclick="curTf='${t}';pills();loadChart(true)">${t}</button>`).join('');
+}
+async function loadChart(reset){
+  pills();
+  if (!chart){
+    const dark = prefs.theme==='dark';
+    chart = LightweightCharts.createChart($('chart'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#333'},
+      grid:{vertLines:{color:dark?'#222':'#f0f0f0'},horzLines:{color:dark?'#222':'#f0f0f0'}},
+      crosshair:{mode: LightweightCharts.CrosshairMode ? LightweightCharts.CrosshairMode.Magnet : 1},
+      rightPriceScale:{borderColor:dark?'#333':'#ddd'}, timeScale:{borderColor:dark?'#333':'#ddd',timeVisible:true},
+      localization:{timeFormatter:t=>new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}});
+    series = chart.addCandlestickSeries({upColor:'#1e6fe8',borderUpColor:'#1e6fe8',wickUpColor:'#1e6fe8',downColor:'#e53935',borderDownColor:'#e53935',wickDownColor:'#e53935'});
+    new ResizeObserver(() => chart.applyOptions({width:$('chart').clientWidth, height:$('chart').clientHeight})).observe($('chart'));
+    chart.subscribeCrosshairMove(param => {
+      const el = $('crosshair-info');
+      if (!xhair || !param || !param.time || !param.seriesData) { el.style.display='none'; return; }
+      const v = param.seriesData.get(series);
+      if (!v) { el.style.display='none'; return; }
+      const q = (S && S.quotes[curSym]) || {};
+      const d = q.digits ?? 5;
+      el.style.display='block';
+      el.textContent = `${new Date(param.time*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}  O ${Number(v.open).toFixed(d)}  H ${Number(v.high).toFixed(d)}  L ${Number(v.low).toFixed(d)}  C ${Number(v.close).toFixed(d)}`;
+    });
+  }
+  const key = curSym+curTf;
+  $('cnote').textContent = 'Loading ' + curSym + ' ' + curTf + '…';
+  let r;
+  try { r = await api(`/api/candles?sym=${curSym}&tf=${curTf}`); }
+  catch(e) { $('cnote').textContent = 'Reconnecting… chart will reload'; setTimeout(() => { if (tab==='charts' && key===curSym+curTf) loadChart(reset); }, 3000); return; }
+  if (key !== curSym+curTf) return;
+  const d = (S && S.quotes[curSym]) ? S.quotes[curSym].digits : 5;
+  series.applyOptions({priceFormat:{type:'price', precision:d, minMove:Math.pow(10,-d)}});
+  series.setData(r.candles || []);
+  lastBar = (r.candles && r.candles.length) ? {...r.candles[r.candles.length-1]} : null;
+  // show SL/TP of open positions on this symbol
+  (series._lines||[]).forEach(l => series.removePriceLine(l)); series._lines = [];
+  if (S) S.positions.filter(p=>p.symbol===curSym).forEach(p => {
+    series._lines.push(series.createPriceLine({price:p.open_price,color:'#34c759',lineWidth:1,title:`${p.side} ${p.lots}`}));
+    series._lines.push(series.createPriceLine({price:p.sl,color:'#e53935',lineWidth:1,lineStyle:2,title:'SL'}));
+    series._lines.push(series.createPriceLine({price:p.tp,color:'#1e6fe8',lineWidth:1,lineStyle:2,title:'TP'}));
+  });
+  if (reset || key !== lastChartKey) { const n = (r.candles||[]).length; chart.timeScale().setVisibleLogicalRange({from: Math.max(0, n - 90), to: n + 3}); }
+  lastChartKey = key;
+  $('cnote').textContent = r.error ? r.error : `${curSym} ${curTf} · ${r.candles.length} · ${r.src}`;
+  updateBALines();
+  chartTick();
+}
+
+let lastBar = null;
+function chartTick(){
+  if (!series || tab !== 'charts' || !lastBar || !S) return;
+  const q = S.quotes[curSym]; if (!q || q.mid == null || !q.ts) return;
+  const sec = TFSEC[curTf], t = Math.floor(q.ts), px = q.mid;
+  if (t < lastBar.time) return;
+  if (t >= lastBar.time + sec) {
+    const nt = lastBar.time + Math.floor((t - lastBar.time) / sec) * sec;
+    lastBar = {time:nt, open:px, high:px, low:px, close:px};
+  } else {
+    lastBar = {...lastBar, high:Math.max(lastBar.high, px), low:Math.min(lastBar.low, px), close:px};
+  }
+  series.update(lastBar);
+  updateBALines();
+  if (!xhair) $('cnote').innerHTML = `${curSym} ${curTf} · last ${px.toFixed(q.digits)} at ${tm(q.time)} · ${RATE(q)} ${streamOk?'<span class=up>●</span>':''}`;
+}
+function updateBALines(){
+  if (!series || !S) return;
+  const q = S.quotes[curSym]; if (!q || q.bid==null) return;
+  const mk = (line, price, color, title) => {
+    if (line) { line.applyOptions({price}); return line; }
+    return series.createPriceLine({price, color, lineWidth:1, lineStyle:0, axisLabelVisible:true, title});
+  };
+  bidLine = mk(bidLine, q.bid, '#e53935', 'Bid');
+  askLine = mk(askLine, q.ask, '#1e6fe8', 'Ask');
+}
+function toggleXhair(){
+  xhair = !xhair;
+  $('btn-xhair').classList.toggle('on', xhair);
+  if (chart) chart.applyOptions({crosshair:{visible:true, mode: xhair ? 0 : 1}});
+  if (!xhair) $('crosshair-info').style.display='none';
+}
+function toggleTheme(){
+  prefs.theme = prefs.theme==='dark' ? 'light' : 'dark';
+  savePrefs(); applyTheme(); if (tab==='charts' && chart) { /* already applied */ } render();
+}
+// -------- orders --------
+function openOrder(sym, side){
+  if (!S) return;
+  $('osym').innerHTML = S.symbols.map(s => `<option ${s===sym?'selected':''}>${s}</option>`).join('');
+  $('otitle').textContent = 'New Order' + (side ? ` — ${side.toUpperCase()}` : '');
+  $('oerr').textContent = ''; fillOrder(side || 'buy');
+  $('sheet').classList.add('on'); $('sheetbg').classList.add('on');
+}
+function closeSheet(){ $('sheet').classList.remove('on'); $('sheetbg').classList.remove('on'); }
+let oside = 'buy';
+function fillOrder(side){
+  if (side) oside = side;
+  const s = $('osym').value, q = S.quotes[s]; if (!q || q.bid == null) { $('oerr').textContent='No quote for '+s; return; }
+  const p = oside==='buy' ? q.ask : q.bid, k = oside==='buy' ? 1 : -1;
+  $('osl').value = (p*(1-0.005*k)).toFixed(q.digits); $('otp').value = (p*(1+0.01*k)).toFixed(q.digits);
+  $('oinfo').textContent = `SL/TP prefilled for a ${oside.toUpperCase()}`; updOrderPx();
+}
+function updOrderPx(){
+  const s = $('osym').value, q = S.quotes[s]; if (!q || q.bid==null) return;
+  $('obid').textContent = q.bid.toFixed(q.digits); $('oask').textContent = q.ask.toFixed(q.digits);
+  $('omargin').textContent = q.status==='live' ? `spread ${q.spread}` : 'market closed';
+}
+function stepLots(k){ const v = Math.max(0.01, Math.round((parseFloat($('olots').value||0)+k*0.01)*100)/100); $('olots').value = v.toFixed(2); }
+async function sendOrder(side){
+  if (side !== oside) { fillOrder(side); $('oerr').textContent = `SL/TP refilled for ${side.toUpperCase()} — check them and tap ${side.toUpperCase()} again`; return; }
+  const body = {symbol:$('osym').value, side, lots:$('olots').value, sl:$('osl').value, tp:$('otp').value};
+  let r;
+  try { r = await api('/api/order', body); }
+  catch(e) { $('oerr').textContent = 'Connection hiccup: the order was NOT confirmed. Check Trade → Positions before trying again.'; refresh(); return; }
+  if (!r.ok) { $('oerr').textContent = r.error; return; }
+  closeSheet(); toast(`#${r.position.ticket} ${side} ${r.position.lots} ${r.position.symbol} @ ${r.position.open_price}`); refresh();
+}
+async function closePos(t){
+  if (!confirm('Close position #'+t+' at market?')) return;
+  let r;
+  try { r = await api('/api/close', {ticket:t}); } catch(e) { toast('Connection hiccup: close not confirmed. Check the position and try again.'); refresh(); return; }
+  toast(r.ok ? `Closed #${t}: P/L ${fmt(r.deal.profit)}` : r.error); openTicket = null; refresh();
+}
+async function resetDemo(){
+  if (!confirm('Reset demo balance to 10,000.00 USD? Open positions and history are cleared (an archive copy is kept on this phone).')) return;
+  const r = await api('/api/reset', {confirm:'RESET'}); toast(r.ok ? 'Demo balance reset to 10,000.00' : r.error); openTicket = null; refresh();
+}
+async function copyBackup(){
+  const t = LT.exportState();
+  try { await navigator.clipboard.writeText(t); toast('Backup copied. Paste it somewhere safe (Notes).'); }
+  catch(e) { prompt('Copy this backup text:', t); }
+}
+function restoreBackup(){
+  const t = prompt('Paste your LarpTrader backup text:'); if (!t) return;
+  try { LT.importState(t); toast('Backup restored'); openTicket = null; refresh(); } catch(e) { toast('That is not a valid backup'); }
+}
+async function sha256hex(str){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function passRecord(){ try { return JSON.parse(localStorage.getItem(PASS_KEY)||'null'); } catch(e){ return null; } }
+async function hashPin(pin, salt){ return sha256hex(salt + '\0' + pin); }
+function isUnlocked(){ return sessionStorage.getItem(UNLOCK_KEY)==='1' || !passRecord(); }
+function showLock(on){ $('lock').classList.toggle('on', on); if (on) setTimeout(()=>$('lockpin').focus(), 200); }
+async function tryUnlock(){
+  const rec = passRecord(); if (!rec) { showLock(false); return; }
+  const pin = $('lockpin').value || '';
+  const h = await hashPin(pin, rec.salt);
+  if (h !== rec.hash) { $('lockerr').textContent = 'Wrong passcode'; $('lockpin').value=''; return; }
+  sessionStorage.setItem(UNLOCK_KEY,'1'); $('lockerr').textContent=''; $('lockpin').value=''; showLock(false);
+}
+$('lockpin').addEventListener('keydown', e => { if (e.key==='Enter') tryUnlock(); });
+async function togglePassUI(){
+  const rec = passRecord();
+  if (rec) {
+    const cur = prompt('Enter your current passcode to turn it off:');
+    if (cur==null) return;
+    if (await hashPin(cur, rec.salt) !== rec.hash) { toast('Wrong passcode'); return; }
+    localStorage.removeItem(PASS_KEY); sessionStorage.removeItem(UNLOCK_KEY); toast('Passcode lock off'); render(); return;
+  }
+  const a = prompt('Choose a 4–8 digit passcode:');
+  if (a==null || !/^[0-9]{4,8}$/.test(a)) { if (a!=null) toast('Use 4 to 8 digits'); return; }
+  const b = prompt('Enter the same passcode again:');
+  if (b !== a) { toast('Passcodes did not match'); return; }
+  const salt = crypto.getRandomValues(new Uint8Array(16)).reduce((s,x)=>s+x.toString(16).padStart(2,'0'),'');
+  const hash = await hashPin(a, salt);
+  localStorage.setItem(PASS_KEY, JSON.stringify({v:1, kdf:'SHA-256', salt, hash}));
+  sessionStorage.setItem(UNLOCK_KEY,'1');
+  toast('Passcode lock on'); render();
+}
+
+(async function boot(){
+  if (!isUnlocked()) showLock(true);
+  await refresh();
+  const hh = location.hash.slice(1); setTab(TITLES[hh]?hh:'quotes');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+setInterval(() => { if (tab==='charts' && !document.hidden) loadChart(false); }, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>
