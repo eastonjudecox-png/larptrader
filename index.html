@@ -186,6 +186,8 @@ function pipette(px, d){
   return n.slice(0,-1) + '<span class="pip">' + n.slice(-1) + '</span>';
 }
 const fmt = (x, d=2) => (x==null||isNaN(x)) ? '—' : Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const ccy = () => (S && S.account && S.account.currency) || 'CAD';
+const money = (x, d=2) => fmt(x, d) + ' ' + ccy();
 const tm = s => s ? new Date(String(s).replace(' ','T')).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '';
 const dt = s => s ? new Date(s.replace(' ','T').replace(/\+00:00$/,'Z')).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2600)}
@@ -240,15 +242,15 @@ function renderTradeLive(){
   const cq = Q[curSym] || {};
   if (cq.bid != null){ $('cbid').textContent = cq.bid.toFixed(cq.digits); $('cask').textContent = cq.ask.toFixed(cq.digits); $('cspr').textContent = cq.spread; }
   const m = S.metrics;
-  $('metrics').innerHTML = [['Balance',fmt(m.balance)],['Equity',fmt(m.equity)],['Margin',fmt(m.margin)],['Free Margin',fmt(m.free_margin)],['Margin Level (%)', m.margin_level? fmt(m.margin_level):'—']]
+  $('metrics').innerHTML = [['Balance',money(m.balance)],['Equity',money(m.equity)],['Margin',money(m.margin)],['Free Margin',money(m.free_margin)],['Margin Level (%)', m.margin_level? fmt(m.margin_level):'—']]
     .map(([k,v]) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`).join('')
-    + `<div class="kv"><span>Floating P/L</span><span class="${m.floating<0?'dn':'up'}">${fmt(m.floating)}</span></div>`
+    + `<div class="kv"><span>Floating P/L</span><span class="${m.floating<0?'dn':'up'}">${money(m.floating)}</span></div>`
     + (S.kill_day ? `<div class="note dn">Daily loss limit hit (${S.kill_day}): bot opens no new trades today.</div>` : '');
   $('postitle').textContent = `Positions (${S.positions.length})`;
   $('positions').innerHTML = S.positions.length ? S.positions.map(p => {
     const d = (Q[p.symbol]||{}).digits ?? 5;
     return `<div class="pos ${openTicket===p.ticket?'open':''}" onclick="openTicket=(openTicket===${p.ticket}?null:${p.ticket});render()">
-      <div class="t"><b>${p.symbol}, <span class="${p.side==='buy'?'up':'dn'}">${p.side} ${p.lots.toFixed(2)}</span></b><span class="pl ${p.profit<0?'dn':'up'}">${fmt(p.profit)}</span></div>
+      <div class="t"><b>${p.symbol}, <span class="${p.side==='buy'?'up':'dn'}">${p.side} ${p.lots.toFixed(2)}</span></b><span class="pl ${p.profit<0?'dn':'up'}">${money(p.profit)}</span></div>
       <div class="s"><span>${p.open_price.toFixed(d)} → ${(p.current??p.open_price).toFixed(d)}</span><span>${p.mode==='manual'?'manual':'bot · '+p.mode}</span></div>
       <div class="s"><span>S/L: ${p.sl.toFixed(d)}   T/P: ${p.tp.toFixed(d)}</span><span>#${p.ticket} · ${dt(p.open_time)}</span></div>
       <div class="acts"><button class="btn red wide" onclick="event.stopPropagation();closePos(${p.ticket})">Close position at market</button></div></div>`;
@@ -281,14 +283,14 @@ function renderFull(){
       rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">in ${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl">0.00</span></div>
         <div class="s"><span>${x.open_price.toFixed(d)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
       const sl = /SL/i.test(x.exit||''), tp = /TP/i.test(x.exit||'');
-      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">out ${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="pl ${x.profit<0?'dn':'up'}">${fmt(x.profit)}</span></div>
+      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">out ${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="pl ${x.profit<0?'dn':'up'}">${money(x.profit)}</span></div>
         <div class="s"><span>${x.close_price.toFixed(d)}${sl?' · SL':tp?' · TP':''}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
     });
     $('deals').innerHTML = rows.join('');
   } else {
     $('deals').innerHTML = S.history.map(x => {
       const d = (Q[x.symbol]||{}).digits ?? 5;
-      return `<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl ${x.profit<0?'dn':'up'}">${fmt(x.profit)}</span></div>
+      return `<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl ${x.profit<0?'dn':'up'}">${money(x.profit)}</span></div>
         <div class="s"><span>${x.open_price.toFixed(d)} → ${x.close_price.toFixed(d)}</span><span>${x.exit||''}${x.mode==='manual'?' · manual':''}</span></div>
         <div class="s"><span>#${x.ticket}</span><span>${dt(x.close_time)}</span></div></div>`;
     }).join('');
@@ -297,15 +299,15 @@ function renderFull(){
     const n = S.history.length * 2;
     $('hsum').innerHTML = `<div class="kv"><span>Orders</span><span>${n}</span></div><div class="kv"><span>Filled</span><span>${n}</span></div><div class="kv"><span>Canceled</span><span>0</span></div>`;
   } else if (histTab === 'deals') {
-    $('hsum').innerHTML = `<div class="kv"><span>Deposit</span><span>${fmt(S.account.deposit)}</span></div>
-      <div class="kv"><span>Profit</span><span class="${S.closed_pl<0?'dn':'up'}">${fmt(S.closed_pl)}</span></div>
-      <div class="kv"><span>Swap</span><span>0.00</span></div>
-      <div class="kv"><span>Commission</span><span>0.00</span></div>
-      <div class="kv"><span>Balance</span><span>${fmt((S.metrics&&S.metrics.balance)||S.account.deposit)}</span></div>`;
+    $('hsum').innerHTML = `<div class="kv"><span>Deposit</span><span>${money(S.account.deposit)}</span></div>
+      <div class="kv"><span>Profit</span><span class="${S.closed_pl<0?'dn':'up'}">${money(S.closed_pl)}</span></div>
+      <div class="kv"><span>Swap</span><span>${money(0)}</span></div>
+      <div class="kv"><span>Commission</span><span>${money(0)}</span></div>
+      <div class="kv"><span>Balance</span><span>${money((S.metrics&&S.metrics.balance)||S.account.deposit)}</span></div>`;
   } else {
-    $('hsum').innerHTML = `<div class="kv"><span>Profit</span><span class="${S.closed_pl<0?'dn':'up'}">${fmt(S.closed_pl)} USD</span></div>
+    $('hsum').innerHTML = `<div class="kv"><span>Profit</span><span class="${S.closed_pl<0?'dn':'up'}">${money(S.closed_pl)}</span></div>
       <div class="kv"><span>Positions</span><span>${S.history.length} (${wins} wins)</span></div>
-      <div class="kv"><span>Deposit</span><span>${fmt(S.account.deposit)}</span></div>`;
+      <div class="kv"><span>Deposit</span><span>${money(S.account.deposit)}</span></div>`;
   }
   const locked = !!localStorage.getItem(PASS_KEY);
   $('settings').innerHTML = `<div class="sec">Account</div>
@@ -467,11 +469,11 @@ async function closePos(t){
   if (!confirm('Close position #'+t+' at market?')) return;
   let r;
   try { r = await api('/api/close', {ticket:t}); } catch(e) { toast('Connection hiccup: close not confirmed. Check the position and try again.'); refresh(); return; }
-  toast(r.ok ? `Closed #${t}: P/L ${fmt(r.deal.profit)}` : r.error); openTicket = null; refresh();
+  toast(r.ok ? `Closed #${t}: P/L ${money(r.deal.profit)}` : r.error); openTicket = null; refresh();
 }
 async function resetDemo(){
-  if (!confirm('Reset demo balance to 10,000.00 USD? Open positions and history are cleared (an archive copy is kept on this phone).')) return;
-  const r = await api('/api/reset', {confirm:'RESET'}); toast(r.ok ? 'Demo balance reset to 10,000.00' : r.error); openTicket = null; refresh();
+  if (!confirm('Reset demo balance to 10,000.00 CAD? Open positions and history are cleared (an archive copy is kept on this phone).')) return;
+  const r = await api('/api/reset', {confirm:'RESET'}); toast(r.ok ? 'Demo balance reset to 10,000.00 CAD' : r.error); openTicket = null; refresh();
 }
 async function copyBackup(){
   const t = LT.exportState();
@@ -520,6 +522,7 @@ async function togglePassUI(){
 (async function boot(){
   if (!isUnlocked()) showLock(true);
   await refresh();
+  if (S && S.migrated_from) toast('Started a fresh 10,000.00 CAD account. Your old ' + S.migrated_from + ' demo was archived on this phone.');
   const hh = location.hash.slice(1); setTab(TITLES[hh]?hh:'quotes');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();

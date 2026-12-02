@@ -15,21 +15,64 @@ const rnd = (x, d) => Number(Number(x).toFixed(d));
 const point = sp => Math.pow(10, -sp.digits);
 const spreadOf = sp => sp.spread_points * point(sp);
 function bidAsk(sp, mid) { const h = spreadOf(sp) / 2; return [rnd(mid - h, sp.digits), rnd(mid + h, sp.digits)]; }
+// Quote-ccy amount -> USD (MT5: divide by USDxxx when the quote isn't USD)
 const toUsd = (sp, amt, px) => sp.quote === 'USD' ? amt : amt / px;
-function profitUsd(sp, side, lots, o, c) { const d = side === 'buy' ? c - o : o - c; return toUsd(sp, d * sp.contract * lots, c); }
-function notionalUsd(sp, lots, px) { const u = sp.contract * lots; return sp.base === 'USD' ? u : u * px; }
-const marginUsd = (sp, lots, px, lev) => notionalUsd(sp, lots, px) / lev;
+let lastUsdCad = 0;
+try { lastUsdCad = +localStorage.getItem('larptrader.usdcad') || 0; } catch (e) {}
+function usdCad() {
+  const q = Q.USDCAD;
+  if (q && q.mid > 0) {
+    lastUsdCad = q.mid;
+    try { localStorage.setItem('larptrader.usdcad', String(lastUsdCad)); } catch (e) {}
+    return lastUsdCad;
+  }
+  return lastUsdCad > 0 ? lastUsdCad : 1.426;
+}
+function acctCcy() { return (ST && ST.currency) || CFG.account.currency || 'CAD'; }
+// Quote-ccy amount -> account currency (CAD): USD * USDCAD, already-CAD left alone, other quotes via USD
+function toAccount(sp, amt, px) {
+  if (sp.quote === acctCcy()) return amt;
+  const usd = toUsd(sp, amt, px);
+  return acctCcy() === 'USD' ? usd : usd * usdCad();
+}
+function profitAcct(sp, side, lots, o, c) { const d = side === 'buy' ? c - o : o - c; return toAccount(sp, d * sp.contract * lots, c); }
+function notionalAcct(sp, lots, px) {
+  const u = sp.contract * lots, usd = sp.base === 'USD' ? u : u * px;
+  return acctCcy() === 'USD' ? usd : usd * usdCad();
+}
+const marginAcct = (sp, lots, px, lev) => notionalAcct(sp, lots, px) / lev;
 
 // ---------------- state ----------------
 function newState() {
   const a = CFG.account;
   return { login: a.login, server: a.server, currency: a.currency, leverage: a.leverage,
     balance: a.starting_balance, deposit: a.starting_balance, positions: [], history: [], next_ticket: 10000001,
-    last_check: null, created: iso() };
+    last_check: null, created: iso(), ver: 2 };
 }
-let ST;
+let ST, migratedFrom = null;
+function archiveState(st, why) {
+  try {
+    const a = JSON.parse(localStorage.getItem(ARCH) || '[]');
+    a.push({ archived: iso(), reason: why || 'archive', state: st });
+    localStorage.setItem(ARCH, JSON.stringify(a.slice(-5)));
+  } catch (e) {}
+}
+function needsCadMigrate(st) { return !st || st.currency !== 'CAD' || (st.ver || 0) < 2; }
 function load() {
-  try { const j = localStorage.getItem(KEY); if (j) { const s = JSON.parse(j); if (s && Array.isArray(s.positions)) return s; } } catch (e) {}
+  try {
+    const j = localStorage.getItem(KEY);
+    if (j) {
+      const s = JSON.parse(j);
+      if (s && Array.isArray(s.positions)) {
+        if (needsCadMigrate(s)) {
+          archiveState(s, 'migrated ' + (s.currency || 'USD') + ' demo to a fresh 10,000 CAD account');
+          migratedFrom = s.currency || 'USD';
+          return newState();
+        }
+        return s;
+      }
+    }
+  } catch (e) {}
   return newState();
 }
 let saveFail = false;
@@ -150,11 +193,11 @@ function posProfit(p, m) {
   const mid = m[p.symbol] != null ? m[p.symbol] : (p.last_mid != null ? p.last_mid : p.open_price);
   p.last_mid = mid; const sp = SPEC[p.symbol], [bid, ask] = bidAsk(sp, mid);
   p.current = p.side === 'buy' ? bid : ask;
-  p.profit = rnd(profitUsd(sp, p.side, p.lots, p.open_price, p.current), 2); return p.profit;
+  p.profit = rnd(profitAcct(sp, p.side, p.lots, p.open_price, p.current), 2); return p.profit;
 }
 function metrics(m) {
   let floating = 0, margin = 0;
-  ST.positions.forEach(p => { floating += posProfit(p, m); const mm = m[p.symbol] != null ? m[p.symbol] : (p.last_mid != null ? p.last_mid : p.open_price); margin += marginUsd(SPEC[p.symbol], p.lots, mm, ST.leverage); });
+  ST.positions.forEach(p => { floating += posProfit(p, m); const mm = m[p.symbol] != null ? m[p.symbol] : (p.last_mid != null ? p.last_mid : p.open_price); margin += marginAcct(SPEC[p.symbol], p.lots, mm, ST.leverage); });
   const eq = ST.balance + floating;
   return { balance: rnd(ST.balance, 2), equity: rnd(eq, 2), margin: rnd(margin, 2), free_margin: rnd(eq - margin, 2), floating: rnd(floating, 2),
     margin_level: margin > 0 ? rnd(100 * eq / margin, 2) : null };
@@ -165,7 +208,7 @@ function openPos(sym, side, lots, sl, tp, mid, t, mode) {
   ST.next_ticket++; ST.positions.push(p); save(); return p;
 }
 function closePos(p, price, t, why) {
-  const sp = SPEC[p.symbol], pnl = rnd(profitUsd(sp, p.side, p.lots, p.open_price, price), 2);
+  const sp = SPEC[p.symbol], pnl = rnd(profitAcct(sp, p.side, p.lots, p.open_price, price), 2);
   ST.balance = rnd(ST.balance + pnl, 2);
   ST.positions.splice(ST.positions.indexOf(p), 1);
   const deal = {}; ['ticket', 'symbol', 'side', 'lots', 'open_time', 'open_price', 'sl', 'tp', 'mode'].forEach(k => deal[k] = p[k]);
@@ -304,7 +347,7 @@ async function api(path, body) {
     const m = metrics(mids());
     return { account: { login: ST.login, server: ST.server, currency: ST.currency, leverage: ST.leverage, deposit: ST.deposit }, metrics: m, positions: ST.positions,
       history: ST.history.slice().reverse().slice(0, 200), closed_pl: closedPL(), kill_day: null, quotes: quotesCopy(), quotes_time: qTime,
-      symbols: SYMS, specs: Object.fromEntries(SYMS.map(s => [s, { contract: SPEC[s].contract, kind: SPEC[s].kind, bot: SPEC[s].bot }])), created: ST.created };
+      symbols: SYMS, specs: Object.fromEntries(SYMS.map(s => [s, { contract: SPEC[s].contract, kind: SPEC[s].kind, bot: SPEC[s].bot }])), created: ST.created, migrated_from: migratedFrom };
   }
   if (route === '/api/live') return livePayload();
   if (route === '/api/candles') return candles(args.get('sym'), args.get('tf'));
@@ -325,7 +368,7 @@ function order(j) {
   const [bid, ask] = bidAsk(sp, q.mid), px = side === 'buy' ? ask : bid;
   if (side === 'buy' && !(sl < bid && tp > px)) return fail(`for a BUY, stop loss must be below ${bid} and take profit above ${px}`);
   if (side === 'sell' && !(sl > ask && tp < px)) return fail(`for a SELL, stop loss must be above ${ask} and take profit below ${px}`);
-  const m = metrics(mids()), need = marginUsd(sp, lots, q.mid, ST.leverage);
+  const m = metrics(mids()), need = marginAcct(sp, lots, q.mid, ST.leverage);
   if (need > m.free_margin) return fail(`not enough free margin: needs ${need.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, free ${m.free_margin.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   const p = openPos(sym, side, lots, sl, tp, q.mid, iso(), 'manual');
   return { ok: true, position: p };
@@ -346,6 +389,11 @@ function exportState() { return JSON.stringify({ app: 'larptrader-pwa', v: 1, st
 function importState(txt) {
   const j = JSON.parse(txt), s = j.state || j;
   if (!s || !Array.isArray(s.positions) || !Array.isArray(s.history) || typeof s.balance !== 'number') throw new Error('not a LarpTrader backup');
+  if (needsCadMigrate(s)) {
+    archiveState(s, 'imported ' + (s.currency || 'USD') + ' backup archived; started a fresh CAD account');
+    ST = newState(); migratedFrom = s.currency || 'USD'; save(); emit();
+    throw new Error('That backup was in ' + (s.currency || 'USD') + '. It was archived, and a fresh 10,000.00 CAD account was started.');
+  }
   ST = s; save(); emit();
 }
 

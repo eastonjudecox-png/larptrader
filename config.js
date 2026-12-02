@@ -3,7 +3,7 @@ window.LT_CONFIG={
   "login": "5 123 4567",
   "server": "LarpTrader-Demo",
   "name": "Easton Cox (demo)",
-  "currency": "USD",
+  "currency": "CAD",
   "starting_balance": 10000.0,
   "leverage": 100
  },
