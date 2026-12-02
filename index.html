@@ -6,13 +6,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="LarpTrader">
+<meta name="apple-mobile-web-app-title" content="MT5">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<link rel="icon" href="./icon-180.png">
-<title>LarpTrader</title>
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png">
+<link rel="shortcut icon" href="./favicon-32.png">
+<title>MT5</title>
 <style>
 @font-face{font-family:"PT Sans Narrow";src:url("fonts/pt-sans-narrow-latin-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"PT Sans Narrow";src:url("fonts/pt-sans-narrow-latin-700.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
@@ -359,7 +361,7 @@ html.dark .oclick .ovol{background:#2c2c2e}
 <div class="toast" id="toast"></div><div class="conn" id="conn">reconnecting…</div>
 <div id="lock">
   <img src="./icon-180.png" alt="">
-  <h2>LarpTrader</h2>
+  <h2>MT5</h2>
   <p>Enter your passcode</p>
   <input id="lockpin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••">
   <div class="err" id="lockerr"></div>
@@ -619,7 +621,7 @@ function renderFull(){
     <div style="padding:10px 16px;display:flex;gap:8px"><button class="btn gray" style="flex:1" onclick="copyBackup()">Copy backup</button><button class="btn gray" style="flex:1" onclick="restoreBackup()">Restore backup</button></div>
     <div class="note">Your account, positions and history live only on this phone. Copy a backup now and then; deleting the app or clearing Safari data erases it.</div>
     <div class="sec">About</div>
-    <div class="note">LarpTrader is a paper trading demo. No broker, no real money. It is not affiliated with MetaQuotes or MetaTrader. Auto-trading is not included in this phone version. Stop losses and take profits are checked live while the app is open, and replayed from price history when you come back.</div>`;
+    <div class="note">Paper-trading demo. Not affiliated with MetaQuotes. No broker, no real money. Auto-trading is not included in this phone version. Stop losses and take profits are checked live while the app is open, and replayed from price history when you come back.</div>`;
 }
 
 async function refresh(){ try { const f = await api('/api/state'); S = Object.assign(S || {}, f); render(); return true; } catch(e){ return false; } }
@@ -1266,7 +1268,7 @@ async function copyBackup(){
   catch(e) { prompt('Copy this backup text:', t); }
 }
 function restoreBackup(){
-  const t = prompt('Paste your LarpTrader backup text:'); if (!t) return;
+  const t = prompt('Paste your MT5 backup text:'); if (!t) return;
   try { LT.importState(t); toast('Backup restored'); openTicket = null; refresh(); } catch(e) { toast((e && e.message) || 'That is not a valid backup'); }
 }
 async function sha256hex(str){

@@ -1,7 +1,7 @@
 window.LT_CONFIG={
  "account": {
   "login": "5 123 4567",
-  "server": "LarpTrader-Demo",
+  "server": "MT5-Demo",
   "name": "Easton Cox (demo)",
   "currency": "CAD",
   "starting_balance": 10000.0,
