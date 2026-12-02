@@ -97,6 +97,10 @@ function put(sym, mid, src, label, hl) {
   const prev = q.mid;
   const [bid, ask] = bidAsk(sp, mid);
   if (prev != null) q.dir = mid > prev ? 1 : (mid < prev ? -1 : (q.dir || 0)); else q.dir = 0;
+  if (q.bid != null && bid !== q.bid) q.bidDir = bid > q.bid ? 1 : -1;
+  else if (q.bidDir == null) q.bidDir = q.dir || 0;
+  if (q.ask != null && ask !== q.ask) q.askDir = ask > q.ask ? 1 : -1;
+  else if (q.askDir == null) q.askDir = q.dir || 0;
   q.mid = mid; q.bid = bid; q.ask = ask; q.spread = sp.spread_points; q.digits = sp.digits; q.kind = sp.kind;
   q.ts = t; q.time = iso(t); q.src = src; q.label = label;
   q.status = marketOpen(sp.kind) ? 'live' : 'closed';
@@ -105,7 +109,10 @@ function put(sym, mid, src, label, hl) {
   if (q.high == null || mid > q.high) q.high = mid;
   qTime = iso(t); lastAnyTick = Date.now();
   scheduleStops();
+  if (tickHook) { try { tickHook(sym, q); } catch (e) {} }
 }
+function setOpen(sym, open) { if (open > 0 && isFinite(open)) Q[sym].open = open; }
+let tickHook = null;
 function touch(sym) { const q = Q[sym]; if (q && q.mid != null) { q.ts = nowS(); q.time = iso(q.ts); q.status = marketOpen(q.kind) ? 'live' : 'closed'; lastAnyTick = Date.now(); } }
 const mids = () => { const m = {}; SYMS.forEach(s => { if (Q[s].mid != null) m[s] = Q[s].mid; }); return m; };
 
@@ -124,7 +131,7 @@ async function pollKraken() {
   const j = await getJSON('https://api.kraken.com/0/public/Ticker?pair=EURUSD,GBPUSD,AUDUSD,USDCAD,USDCHF,PAXGUSD,XBTJPY,XBTUSD');
   const r = j.result || {};
   const mid = v => { const b = +v.b[0], a = +v.a[0], l = +v.c[0], m = (a + b) / 2; return (a - b) / m < 0.0008 ? m : l; };
-  for (const s in KMAP) { const v = r[KMAP[s]]; if (v) put(s, mid(v), 'kraken', 'Kraken ~2s', [+v.l[1], +v.h[1]]); }
+  for (const s in KMAP) { const v = r[KMAP[s]]; if (v) { put(s, mid(v), 'kraken', 'Kraken ~2s', [+v.l[1], +v.h[1]]); if (+v.o) setOpen(s, +v.o); } }
   if (r.PAXGUSD) kr.paxg = mid(r.PAXGUSD);
   if (r.XXBTZJPY && r.XXBTZUSD) kr.jpy = mid(r.XXBTZJPY) / mid(r.XXBTZUSD);
 }
@@ -150,11 +157,11 @@ async function seedHL() {
   for (const [sym, tk] of [['XAUUSD', 'XAUUSDT'], ['NAS100', 'QQQUSDT'], ['US30', 'SPYUSDT']]) {
     getJSON('https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=' + tk).then(j => {
       const k = sym === 'NAS100' ? NAS_RATIO : (sym === 'US30' ? US30_RATIO : 1), q = Q[sym];
-      q.low = +j.lowPrice * k; q.high = +j.highPrice * k; q._seeded = true;
+      q.low = +j.lowPrice * k; q.high = +j.highPrice * k; q._seeded = true; if (+j.openPrice > 0) setOpen(sym, +j.openPrice * k);
     }).catch(() => {});
   }
   // USDJPY has no 24h stats endpoint: derive the day range from the last 24 hourly bars of the BTCJPY/BTCUSDT cross
-  jpyCandles('H1').then(b => { const l = b.slice(-24); if (l.length) { const q = Q.USDJPY; q.low = Math.min(...l.map(x => x.low)); q.high = Math.max(...l.map(x => x.high)); q._seeded = true; } }).catch(() => {});
+  jpyCandles('H1').then(b => { const l = b.slice(-24); if (l.length) { const q = Q.USDJPY; q.low = Math.min(...l.map(x => x.low)); q.high = Math.max(...l.map(x => x.high)); q._seeded = true; if (l[0].open > 0) setOpen('USDJPY', l[0].open); } }).catch(() => {});
 }
 // Coinbase Exchange WebSocket (live ticks) with REST fallback
 let ws = null, wsAlive = 0; const bootT = Date.now();
@@ -167,7 +174,7 @@ function openWS() {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     const s = rev[m.product_id]; if (!s) return;
     wsAlive = Date.now();
-    if (m.type === 'ticker') { const b = +m.best_bid, a = +m.best_ask; if (+m.low_24h > 0) { Q[s].low = +m.low_24h; Q[s].high = +m.high_24h; } put(s, b > 0 && a > 0 ? (a + b) / 2 : +m.price, 'coinbase-ws', 'live ticks'); }
+    if (m.type === 'ticker') { const b = +m.best_bid, a = +m.best_ask; if (+m.low_24h > 0) { Q[s].low = +m.low_24h; Q[s].high = +m.high_24h; } if (+m.open_24h > 0) setOpen(s, +m.open_24h); put(s, b > 0 && a > 0 ? (a + b) / 2 : +m.price, 'coinbase-ws', 'live ticks'); }
     else if (m.type === 'heartbeat') touch(s);
   };
   ws.onclose = ws.onerror = () => { ws = null; };
@@ -292,14 +299,68 @@ async function fetchBars(sym, tf) {
   return { src, bars: bars.map(b => ({ time: b.time, open: rnd(b.open, d), high: rnd(b.high, d), low: rnd(b.low, d), close: rnd(b.close, d) })) };
 }
 const CC = {};
+const CDL_PREFIX = 'larptrader.cdl.v1.', CDL_MAX = 400, CDL_BUDGET = 2800000;
+const cdlKey = (sym, tf) => CDL_PREFIX + sym + '.' + tf;
+function cacheGet(sym, tf) {
+  try {
+    const j = localStorage.getItem(cdlKey(sym, tf));
+    if (!j) return null;
+    const v = JSON.parse(j);
+    if (v && Array.isArray(v.candles) && v.candles.length) { v.cached = true; return v; }
+  } catch (e) {}
+  return null;
+}
+function cacheUsage() {
+  let n = 0;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(CDL_PREFIX)) n += (localStorage.getItem(k) || '').length; } } catch (e) {}
+  return n;
+}
+function evictCdl(need) {
+  const rows = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(CDL_PREFIX)) continue;
+      const raw = localStorage.getItem(k) || '';
+      let t = 0; try { t = JSON.parse(raw).t || 0; } catch (e) {}
+      rows.push({ k, t, n: raw.length });
+    }
+  } catch (e) {}
+  rows.sort((a, b) => a.t - b.t);
+  let used = cacheUsage(), target = Math.max(0, CDL_BUDGET - need);
+  for (const r of rows) {
+    if (used <= target) break;
+    try { localStorage.removeItem(r.k); used -= r.n; } catch (e) {}
+  }
+}
+function cacheSet(sym, tf, v) {
+  try {
+    const slim = { sym, tf, src: v.src, t: Date.now(), candles: (v.candles || []).slice(-CDL_MAX) };
+    const raw = JSON.stringify(slim);
+    if (cacheUsage() + raw.length > CDL_BUDGET) evictCdl(raw.length);
+    localStorage.setItem(cdlKey(sym, tf), raw);
+  } catch (e) {
+    try { evictCdl(500000); localStorage.setItem(cdlKey(sym, tf), JSON.stringify({ sym, tf, src: v.src, t: Date.now(), candles: (v.candles || []).slice(-200) })); } catch (e2) {}
+  }
+}
+async function fetchCandlesNet(sym, tf) {
+  const r = await fetchBars(sym, tf);
+  const v = { sym, tf, src: r.src, candles: r.bars.slice(-CDL_MAX), cached: false };
+  CC[sym + tf] = { t: Date.now(), v };
+  cacheSet(sym, tf, v);
+  return v;
+}
 async function candles(sym, tf) {
   const key = sym + tf, hit = CC[key], ttl = (tf === 'M1' || tf === 'M5') ? 20000 : 60000;
   if (hit && Date.now() - hit.t < ttl) return hit.v;
-  let v;
-  try { const r = await fetchBars(sym, tf); v = { sym, tf, src: r.src, candles: r.bars.slice(-400) }; }
-  catch (e) { return { error: 'no data from feed right now', candles: [] }; }
-  CC[key] = { t: Date.now(), v }; return v;
+  const cached = cacheGet(sym, tf);
+  const net = fetchCandlesNet(sym, tf).then(v => { if (candlesHook) try { candlesHook(v); } catch (e) {} return v; });
+  if (cached) { net.catch(() => {}); return cached; }
+  try { return await net; }
+  catch (e) { return cached || { error: 'no data from feed right now', candles: [], sym, tf }; }
 }
+let candlesHook = null;
+
 
 // ---------------- catch-up: SL/TP that happened while the app was closed ----------------
 async function catchUp() {
@@ -353,6 +414,7 @@ async function api(path, body) {
   if (route === '/api/candles') return candles(args.get('sym'), args.get('tf'));
   if (route === '/api/order') return order(body);
   if (route === '/api/close') return closeOrder(body);
+  if (route === '/api/modify') return modifyOrder(body);
   if (route === '/api/reset') return reset(body);
   throw 'net';
 }
@@ -371,6 +433,18 @@ function order(j) {
   const m = metrics(mids()), need = marginAcct(sp, lots, q.mid, ST.leverage);
   if (need > m.free_margin) return fail(`not enough free margin: needs ${need.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, free ${m.free_margin.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
   const p = openPos(sym, side, lots, sl, tp, q.mid, iso(), 'manual');
+  return { ok: true, position: p };
+}
+function modifyOrder(j) {
+  const tk = parseInt(j.ticket, 10); if (!isFinite(tk)) return fail('ticket required');
+  const p = ST.positions.find(x => x.ticket === tk); if (!p) return fail('position not found (maybe already closed by SL/TP)');
+  const sp = SPEC[p.symbol], d = sp.digits, sl = parseFloat(j.sl), tp = parseFloat(j.tp);
+  if (!isFinite(sl) || !isFinite(tp)) return fail('stop loss and take profit are required numbers');
+  const q = Q[p.symbol], mid = (q && q.mid != null) ? q.mid : (p.last_mid != null ? p.last_mid : p.open_price);
+  const [bid, ask] = bidAsk(sp, mid);
+  if (p.side === 'buy' && !(sl < bid && tp > ask)) return fail('for a BUY, stop loss must be below ' + bid + ' and take profit above ' + ask);
+  if (p.side === 'sell' && !(sl > ask && tp < bid)) return fail('for a SELL, stop loss must be above ' + ask + ' and take profit below ' + bid);
+  p.sl = rnd(sl, d); p.tp = rnd(tp, d); save(); emit();
   return { ok: true, position: p };
 }
 function closeOrder(j) {
@@ -402,7 +476,55 @@ const subs = [];
 function emit() { const p = livePayload(); subs.forEach(f => { try { f(p); } catch (e) {} }); }
 setInterval(() => { if (!document.hidden) emit(); }, 1000);
 
-const LT = { api, subscribe: f => subs.push(f), exportState, importState, config: CFG, onNotice: null, symbols: SYMS };
+// Kraken WebSocket: live ticks for the forex symbol currently on the chart only.
+// Quotes list keeps the 2s REST poll. Paused while the page is hidden.
+const KWS_PAIR = { EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', AUDUSD: 'AUD/USD', USDCAD: 'USD/CAD', USDCHF: 'USD/CHF', USDJPY: 'USD/JPY' };
+let kws = null, kwsPair = null, kwsFocus = null, kwsTimer = null, kwsBackoff = 1000;
+function kwsStop() {
+  kwsPair = null;
+  if (kwsTimer) { clearTimeout(kwsTimer); kwsTimer = null; }
+  if (kws) { try { kws.onclose = kws.onerror = kws.onmessage = null; kws.close(); } catch (e) {} kws = null; }
+}
+function kwsStart() {
+  if (document.hidden || !kwsFocus || !KWS_PAIR[kwsFocus]) { kwsStop(); return; }
+  const pair = KWS_PAIR[kwsFocus];
+  if (kws && kws.readyState <= 1 && kwsPair === pair) return;
+  kwsStop();
+  kwsPair = pair;
+  try { kws = new WebSocket('wss://ws.kraken.com'); } catch (e) { kwsRetry(); return; }
+  const want = pair;
+  kws.onopen = () => {
+    kwsBackoff = 1000;
+    try { kws.send(JSON.stringify({ event: 'subscribe', pair: [want], subscription: { name: 'trade' } })); } catch (e) {}
+  };
+  kws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (!Array.isArray(m) || m[2] !== 'trade' || m[3] !== want) return;
+    const rows = m[1]; if (!rows || !rows.length) return;
+    const last = rows[rows.length - 1], px = +last[0];
+    if (px > 0) put(kwsFocus, px, 'kraken-ws', 'Kraken live ticks');
+  };
+  kws.onclose = kws.onerror = () => { kws = null; if (kwsPair === want) kwsRetry(); };
+}
+function kwsRetry() {
+  if (document.hidden || !kwsFocus || !KWS_PAIR[kwsFocus]) return;
+  if (kwsTimer) clearTimeout(kwsTimer);
+  kwsTimer = setTimeout(() => { kwsTimer = null; kwsStart(); }, kwsBackoff);
+  kwsBackoff = Math.min(kwsBackoff * 2, 15000);
+}
+function setFocusSymbol(sym) {
+  kwsFocus = sym;
+  if (document.hidden) { kwsStop(); return; }
+  if (!KWS_PAIR[sym]) { kwsStop(); return; }
+  kwsStart();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) kwsStop();
+  else kwsStart();
+});
+
+const LT = { api, subscribe: f => subs.push(f), exportState, importState, config: CFG, onNotice: null, symbols: SYMS,
+  onTick: f => { tickHook = f; }, onCandles: f => { candlesHook = f; }, setFocusSymbol };
 window.LT = LT;
 startFeeds();
 setTimeout(catchUp, 2500);
