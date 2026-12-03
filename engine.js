@@ -41,11 +41,13 @@ function notionalAcct(sp, lots, px) {
   return acctCcy() === 'USD' ? usd : usd * usdCad();
 }
 const marginAcct = (sp, lots, px, lev) => notionalAcct(sp, lots, px) / lev;
-const LEV_CHOICES = [1, 2, 3, 5, 10];
+function clampLev(L, fallback) {
+  const n = Math.round(+L);
+  if (isFinite(n) && n >= 1 && n <= 100) return n;
+  return fallback != null ? fallback : ((ST && ST.leverage) || (CFG.account && CFG.account.leverage) || 100);
+}
 function posLeverage(p) {
-  const L = p && +p.leverage;
-  if (LEV_CHOICES.indexOf(L) >= 0) return L;
-  if (isFinite(L) && L > 0) return L;
+  if (p && p.leverage != null && p.leverage !== '') return clampLev(p.leverage, (ST && ST.leverage) || 100);
   return (ST && ST.leverage) || (CFG.account && CFG.account.leverage) || 100;
 }
 function liqPrice(sp, side, lots, open, lev, midForNotional) {
@@ -525,8 +527,8 @@ function order(j) {
   if (side === 'sell' && !(sl > ask && tp < px)) return fail(`for a SELL, stop loss must be above ${ask} and take profit below ${px}`);
   let lev = ST.leverage;
   if (j.leverage != null && j.leverage !== '' && String(j.leverage).toLowerCase() !== 'acct') {
-    const L = +j.leverage;
-    if (LEV_CHOICES.indexOf(L) < 0) return fail('leverage must be 1, 2, 3, 5 or 10');
+    const L = Math.round(+j.leverage);
+    if (!(L >= 1 && L <= 100)) return fail('leverage must be a whole number from 1 to 100');
     lev = L;
   }
   const m = metrics(mids()), need = marginAcct(sp, lots, q.mid, lev);

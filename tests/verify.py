@@ -116,6 +116,90 @@ with sync_playwright() as p:
     print('AUTO-LIQ left', left, 'hist', [(h.get('exit'), h.get('leverage'), h.get('close_price')) for h in hist])
     assert not left, 'position should be liquidated'
     assert hist and hist[0]['exit']=='Liquidated'
+    # restore EURUSD after the liquidation test mid
+    pg.evaluate("p=>LT.testPut('EURUSD', p)", mid)
+    q = pg.evaluate("()=>LT.api('/api/live')")['quotes']['EURUSD']
+    mid, bid, ask, dig = q['mid'], q['bid'], q['ask'], q['digits']
+
+    # any whole number 1-100 is accepted; 0 and 101 are not
+    bad0 = pg.evaluate("([a,d])=>LT.api('/api/order',{symbol:'EURUSD',side:'buy',lots:0.01,sl:(a*0.99).toFixed(d),tp:(a*1.02).toFixed(d),leverage:0})", [ask, dig])
+    bad101 = pg.evaluate("([a,d])=>LT.api('/api/order',{symbol:'EURUSD',side:'buy',lots:0.01,sl:(a*0.99).toFixed(d),tp:(a*1.02).toFixed(d),leverage:101})", [ask, dig])
+    r7 = pg.evaluate("([a,d])=>LT.api('/api/order',{symbol:'EURUSD',side:'buy',lots:0.01,sl:(a*0.99).toFixed(d),tp:(a*1.02).toFixed(d),leverage:7})", [ask, dig])
+    print('LEV RANGE', bad0.get('ok'), bad0.get('error'), bad101.get('ok'), bad101.get('error'), r7.get('ok'), (r7.get('position') or {}).get('leverage'))
+    assert not bad0.get('ok') and not bad101.get('ok')
+    assert r7.get('ok') and r7['position']['leverage']==7
+    pg.evaluate("t=>LT.api('/api/close',{ticket:t})", r7['position']['ticket'])
+
+    # leverage slider 1-100, default 100x, live readout at 3x
+    pg.evaluate("typeof closeSheet==='function'&&closeSheet()")
+    pg.evaluate("openOrder('EURUSD','buy')"); pg.wait_for_timeout(400)
+    slinfo = pg.evaluate("""()=>{
+      const el=document.getElementById('olev'), rd=document.getElementById('olevread');
+      return el && {min:el.min,max:el.max,step:el.step,value:el.value,read:rd&&rd.textContent,tag:el.tagName};
+    }""")
+    print('SLIDER', slinfo)
+    assert slinfo and slinfo['tag']=='INPUT' and slinfo['min']=='1' and slinfo['max']=='100' and slinfo['value']=='100'
+    assert slinfo['read']=='100x'
+    pg.evaluate("""()=>{const el=document.getElementById('olev'); el.value=3; el.dispatchEvent(new Event('input',{bubbles:true}));}""")
+    pg.wait_for_timeout(200)
+    sl3 = pg.evaluate("""()=>({v:document.getElementById('olev').value, read:document.getElementById('olevread').textContent, lev:selectedLev(), liq:document.getElementById('oliq').textContent})""")
+    print('SLIDER 3x', sl3)
+    assert sl3['v']=='3' and sl3['read']=='3x' and sl3['lev']==3
+    assert sl3['liq'] and sl3['liq']!='—'
+    pg.evaluate("typeof closeSheet==='function'&&closeSheet()")
+
+    # dotted SL (red) and TP (green) overlay lines for the current symbol
+    stc = pg.evaluate("()=>LT.api('/api/state')")
+    for p0 in list(stc.get('positions') or []):
+        pg.evaluate("t=>LT.api('/api/close',{ticket:t})", p0['ticket'])
+    stc = pg.evaluate("()=>LT.api('/api/state')")
+    q = stc['quotes']['EURUSD']
+    ask, dig = q['ask'], q['digits']
+    slv = round(ask * 0.997, dig)
+    tpv = round(ask * 1.006, dig)
+    ro = pg.evaluate("o=>LT.api('/api/order',o)", {'symbol':'EURUSD','side':'buy','lots':0.01,'sl':slv,'tp':tpv,'leverage':3})
+    print('SLTP OPEN', ro.get('ok'), ro.get('error'), (ro.get('position') or {}).get('sl'), (ro.get('position') or {}).get('tp'))
+    assert ro.get('ok'), ro
+    ticket = ro['position']['ticket']
+    pg.evaluate("async()=>{await refresh();}")
+    pg.click("nav button[data-t=charts]"); pg.wait_for_timeout(2500)
+    pg.evaluate("()=>{ if (typeof fitLevelPrices==='function') fitLevelPrices(overlayCandles); if (typeof scheduleOverlay==='function') scheduleOverlay(); }")
+    pg.wait_for_timeout(400)
+    lines = pg.evaluate("()=>window._ovLines||[]")
+    print('OV LINES', lines)
+    titles = {(L.get('title') or '') for L in lines}
+    assert any((L.get('title') or '').startswith('BUY') or (L.get('title') or '').startswith('SELL') for L in lines), lines
+    sl_line = next((L for L in lines if L.get('title')=='SL'), None)
+    tp_line = next((L for L in lines if L.get('title')=='TP'), None)
+    assert sl_line, ('missing SL', lines)
+    assert tp_line, ('missing TP', lines)
+    assert abs(sl_line['price']-slv) < 1e-6
+    assert abs(tp_line['price']-tpv) < 1e-6
+    assert sl_line['color'].lower() in ('#d04834','#ff3b30','#c0392b')
+    assert tp_line['color'].lower() in ('#34c759','#26a69a','#2ecc71')
+
+    # update after Modify
+    sl2 = round(ask * 0.995, dig)
+    tp2 = round(ask * 1.008, dig)
+    rm = pg.evaluate("o=>LT.api('/api/modify',o)", {'ticket':ticket,'sl':sl2,'tp':tp2})
+    print('SLTP MODIFY', rm.get('ok'), rm.get('error'))
+    assert rm.get('ok'), rm
+    pg.evaluate("async()=>{await refresh(); if (typeof fitLevelPrices==='function') fitLevelPrices(overlayCandles); if (typeof scheduleOverlay==='function') scheduleOverlay();}")
+    pg.wait_for_timeout(400)
+    lines2 = pg.evaluate("()=>window._ovLines||[]")
+    print('OV LINES AFTER MODIFY', lines2)
+    sl_line2 = next((L for L in lines2 if L.get('title')=='SL'), None)
+    tp_line2 = next((L for L in lines2 if L.get('title')=='TP'), None)
+    assert sl_line2 and abs(sl_line2['price']-sl2) < 1e-6, lines2
+    assert tp_line2 and abs(tp_line2['price']-tp2) < 1e-6, lines2
+
+    # clear when the trade is closed
+    pg.evaluate("t=>LT.api('/api/close',{ticket:t})", ticket)
+    pg.evaluate("async()=>{await refresh(); if (typeof scheduleOverlay==='function') scheduleOverlay();}")
+    pg.wait_for_timeout(400)
+    lines3 = pg.evaluate("()=>window._ovLines||[]")
+    print('OV LINES AFTER CLOSE', lines3)
+    assert not any(L.get('title') in ('SL','TP') or (L.get('title') or '').startswith('BUY') or (L.get('title') or '').startswith('SELL') for L in lines3), lines3
 
     pg.click("nav button[data-t=settings]"); pg.wait_for_timeout(400); pg.screenshot(path=OUT+'/06-settings.png')
     ctx.set_offline(True); pg.reload(); pg.wait_for_timeout(2500)

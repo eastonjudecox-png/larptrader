@@ -164,11 +164,15 @@ html.dark .oclick .ovol{background:#2c2c2e}
 .modetog button:first-child{border-radius:8px 0 0 8px}
 .modetog button:last-child{border-radius:0 8px 8px 0}
 .modetog button.on{background:var(--card);color:var(--txt)}
-.levrow{padding:10px 16px 8px;background:var(--card);border-bottom:.5px solid var(--line)}
-.levrow .lab{display:block;font-size:13px;color:var(--gray);margin-bottom:6px}
-.levs{display:flex;flex-wrap:wrap;gap:6px}
-.levs button{border:.5px solid var(--line);background:var(--bg2);color:var(--txt);font-size:13px;font-weight:600;padding:6px 9px;border-radius:8px}
-.levs button.on{background:#3b82f6;color:#fff;border-color:#3b82f6}
+.levrow{padding:10px 16px 14px;background:var(--card);border-bottom:.5px solid var(--line)}
+.levlab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.levlab .lab{font-size:13px;color:var(--gray)}
+.levlab .read{font-size:16px;font-weight:700;color:#1A73E8;font-variant-numeric:tabular-nums}
+#olev{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:var(--line);border-radius:2px;outline:none}
+#olev::-webkit-slider-runnable-track{height:4px;background:transparent;border:none}
+#olev::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:28px;height:28px;border-radius:50%;background:#1A73E8;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.28);margin-top:-12px}
+#olev::-moz-range-track{height:4px;background:transparent;border:none}
+#olev::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#1A73E8;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.28)}
 .ometa{padding:8px 16px 10px;background:var(--card);border-bottom:.5px solid var(--line);font-size:14px;color:var(--txt)}
 .ometa .ln{display:flex;justify-content:space-between;padding:2px 0}
 .ometa .ln .k{color:var(--gray)}
@@ -338,15 +342,8 @@ html.dark .oclick .ovol{background:#2c2c2e}
     <button type="button" onclick="stepAmt(10)">+10</button>
   </div>
   <div class="levrow">
-    <span class="lab">Leverage</span>
-    <div class="levs" id="olevs">
-      <button type="button" data-lev="acct" class="on" onclick="setLev('acct',this)">Acct 1:100</button>
-      <button type="button" data-lev="1" onclick="setLev(1,this)">1x</button>
-      <button type="button" data-lev="2" onclick="setLev(2,this)">2x</button>
-      <button type="button" data-lev="3" onclick="setLev(3,this)">3x</button>
-      <button type="button" data-lev="5" onclick="setLev(5,this)">5x</button>
-      <button type="button" data-lev="10" onclick="setLev(10,this)">10x</button>
-    </div>
+    <div class="levlab"><span class="lab">Leverage</span><span id="olevread" class="read">100x</span></div>
+    <input type="range" id="olev" min="1" max="100" step="1" value="100" aria-label="Leverage">
   </div>
   <div class="ometa" id="ometa">
     <div class="ln"><span class="k">Margin</span><span id="omarginlive">—</span></div>
@@ -812,8 +809,38 @@ function ensureChart(){
 }
 function makeSeries(){
   if (series && chart) { try { chart.removeSeries(series); } catch(e){} }
-  series = chart.addCandlestickSeries({...CANDLE_OPTS(), lastValueVisible:false, priceLineVisible:false});
+  series = chart.addCandlestickSeries({
+    ...CANDLE_OPTS(),
+    lastValueVisible:false,
+    priceLineVisible:false,
+    autoscaleInfoProvider: orig => {
+      const res = orig();
+      const levels = levelPrices();
+      if (!res || !res.priceRange || !levels.length) return res;
+      return {
+        priceRange: {
+          minValue: Math.min(res.priceRange.minValue, ...levels),
+          maxValue: Math.max(res.priceRange.maxValue, ...levels)
+        },
+        margins: res.margins
+      };
+    }
+  });
   bidLine = askLine = null;
+}
+function levelPrices(){
+  const out = [];
+  if (!S) return out;
+  (S.positions||[]).filter(p => p.symbol === curSym).forEach(p => {
+    if (p.open_price != null) out.push(+p.open_price);
+    if (p.sl != null && isFinite(+p.sl)) out.push(+p.sl);
+    if (p.tp != null && isFinite(+p.tp)) out.push(+p.tp);
+  });
+  return out.filter(v => isFinite(v) && v > 0);
+}
+function fitLevelPrices(candles){
+  if (!chart) return;
+  try { chart.priceScale('right').applyOptions({ autoScale: true, scaleMargins: { top: 0.12, bottom: 0.18 } }); } catch(e){}
 }
 function snapToPrice(candles){
   if (!chart) return;
@@ -825,6 +852,7 @@ function snapToPrice(candles){
       chart.priceScale('right').applyOptions({ autoScale: true });
       if (chart.timeScale().scrollToRealTime) chart.timeScale().scrollToRealTime();
     } catch(e){}
+    fitLevelPrices(candles);
     scheduleOverlay();
   });
 }
@@ -863,7 +891,7 @@ function isoToTime(iso){
 }
 
 // Custom MT5 overlay: outlined axis labels, left BUY/SELL titles, arrows, dotted grid.
-const OV = {buy:'#3B7DDD', sell:'#D04834', teal:'#26A69A', gridLight:'#e6e6e6', gridDark:'#2a2a2a'};
+const OV = {buy:'#3B7DDD', sell:'#D04834', teal:'#26A69A', sl:'#D04834', tp:'#34c759', gridLight:'#e6e6e6', gridDark:'#2a2a2a'};
 function setupOverlay(){
   const host = $('chart'), c = $('coverlay');
   if (!host || !c || !chart || chart._ovHooked) { scheduleOverlay(); return; }
@@ -991,9 +1019,12 @@ function drawOverlay(){
     const lots = (p.lots % 1 === 0) ? String(p.lots.toFixed(0)) : p.lots.toFixed(2);
     const col = p.side === 'buy' ? OV.buy : OV.sell;
     addLine(p.open_price, col, (p.side === 'buy' ? 'BUY ' : 'SELL ') + lots, 'outline');
+    if (p.sl != null && isFinite(+p.sl)) addLine(+p.sl, OV.sl, 'SL', 'outline');
+    if (p.tp != null && isFinite(+p.tp)) addLine(+p.tp, OV.tp, 'TP', 'outline');
   });
   const lastPx = (lastBar && lastBar.close) || q.mid || q.bid;
   if (lastPx > 0) addLine(lastPx, OV.teal, null, 'fill');
+  window._ovLines = lines.map(L => ({price: L.price, title: L.title || '', color: L.color, y: L.y}));
 
   ctx.lineWidth = 1;
   lines.forEach(L => {
@@ -1223,7 +1254,7 @@ function openOrder(sym, side){
   $('oerr').textContent = '';
   if ($('obanner')) $('obanner').classList.remove('on');
   if ($('owarn')) $('owarn').classList.remove('on');
-  document.querySelectorAll('#olevs button').forEach(b => b.classList.toggle('on', b.dataset.lev === 'acct'));
+  if ($('olev')) { $('olev').value = 100; paintLevSlider(); }
   setLotMode('lots');
   fillOrder(side || oside || 'buy');
   $('sheet').classList.add('on'); $('sheetbg').classList.add('on');
@@ -1287,19 +1318,25 @@ function nudgeSL(d){ nudgePrice('osl', d); updOrderPx(); }
 function nudgeTP(d){ nudgePrice('otp', d); updOrderPx(); }
 function lotsTxt(n){ return (Number(n) % 1 === 0) ? Number(n).toFixed(0) : Number(n).toFixed(2); }
 function levTxt(L){
-  const n = +L;
-  if (!n) return '1:100';
-  if (n === 1 || n === 2 || n === 3 || n === 5 || n === 10) return n + 'x';
-  return '1:' + n;
+  const n = Math.round(+L);
+  if (n >= 1 && n <= 100) return n + 'x';
+  return '1:100';
 }
 let lotMode = 'lots';
 function selectedLev(){
-  const b = document.querySelector('#olevs button.on');
-  if (!b || b.dataset.lev === 'acct') return (S && S.account && S.account.leverage) || 100;
-  return +b.dataset.lev;
+  const el = $('olev');
+  const n = el ? Math.round(+el.value) : 100;
+  return (n >= 1 && n <= 100) ? n : ((S && S.account && S.account.leverage) || 100);
 }
-function setLev(v, btn){
-  document.querySelectorAll('#olevs button').forEach(b => b.classList.toggle('on', b === btn));
+function paintLevSlider(){
+  const el = $('olev'); if (!el) return;
+  const v = +el.value, min = +el.min || 1, max = +el.max || 100;
+  const pct = ((v - min) / (max - min)) * 100;
+  el.style.background = 'linear-gradient(to right, #1A73E8 0%, #1A73E8 ' + pct + '%, var(--line) ' + pct + '%, var(--line) 100%)';
+  if ($('olevread')) $('olevread').textContent = Math.round(v) + 'x';
+}
+function onLevInput(){
+  paintLevSlider();
   if (lotMode === 'amount') syncLotsFromAmt();
   updOrderPx();
 }
@@ -1347,8 +1384,7 @@ async function sendOrder(side){
   if (side !== oside) fillOrder(side);
   oside = side;
   if (lotMode === 'amount') syncLotsFromAmt();
-  const levBtn = document.querySelector('#olevs button.on');
-  const lev = (!levBtn || levBtn.dataset.lev === 'acct') ? 'acct' : +levBtn.dataset.lev;
+  const lev = selectedLev();
   const body = {symbol:$('osym').value, side, lots:ticketLots(), sl:$('osl').value, tp:$('otp').value, leverage:lev};
   let r;
   try { r = await api('/api/order', body); }
@@ -1357,6 +1393,7 @@ async function sendOrder(side){
   const p = r.position, d = ((S.quotes[p.symbol])||{}).digits ?? 5;
   toast(`Opened #${p.ticket} ${p.side} ${lotsTxt(p.lots)} at ${Number(p.open_price).toFixed(d)}`);
   refresh();
+  if (tab==='charts') { fitLevelPrices(overlayCandles); scheduleOverlay(); }
 }
 async function closePos(t){
   if (!confirm('Close position #'+t+' at market?')) return;
@@ -1386,7 +1423,7 @@ async function saveModify(){
   try { r = await api('/api/modify', {ticket:modTicket, sl:$('modsl').value, tp:$('modtp').value}); }
   catch(e) { $('moderr').textContent = 'Connection hiccup: not saved.'; return; }
   if (!r.ok) { $('moderr').textContent = r.error; return; }
-  closeModify(); toast('Stop Loss and Take Profit updated'); refresh(); if (tab==='charts') loadChart(false);
+  closeModify(); toast('Stop Loss and Take Profit updated'); refresh(); if (tab==='charts') { loadChart(false); requestAnimationFrame(() => { fitLevelPrices(overlayCandles); scheduleOverlay(); }); }
 }
 async function resetDemo(){
   if (!confirm('Reset demo balance to 10,000.00 CAD? Open positions and history are cleared (an archive copy is kept on this phone).')) return;
@@ -1489,6 +1526,13 @@ document.addEventListener('visibilitychange', () => {
 })();
 setInterval(() => { if (tab==='charts' && !document.hidden) loadChart(false); }, 120000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+(function hookLevSlider(){
+  const el = $('olev');
+  if (!el) return;
+  el.addEventListener('input', onLevInput);
+  el.addEventListener('change', onLevInput);
+  paintLevSlider();
+})();
 </script>
 </body>
 </html>
