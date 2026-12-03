@@ -40,7 +40,7 @@ with sync_playwright() as p:
     pg.click("nav button[data-t=charts]"); pg.wait_for_timeout(5000); pg.screenshot(path=OUT+'/05-chart.png')
     print('CHART NOTE:', pg.inner_text('#cnote'))
     # chart per symbol sanity
-    for s in ['BTCUSD','XAUUSD','USDJPY','NAS100','US30','USDCAD','DOGEUSD','NVDA','AAPL']:
+    for s in ['BTCUSD','XAUUSD','USDJPY','NAS100','US30','US500','USDCAD','DOGEUSD','NVDA','AAPL']:
         for tf in ['M1','H4']:
             r = pg.evaluate("([s,t])=>LT.api('/api/candles?sym='+s+'&tf='+t)", [s,tf])
             print('CANDLES', s, tf, len(r['candles']), r.get('src'), r['candles'][-1] if r['candles'] else r.get('error'))
@@ -52,6 +52,28 @@ with sync_playwright() as p:
         print('STOCK', s, 'kind', spec.get('kind'), 'contract', spec.get('contract'), 'bid', q.get('bid'), 'ask', q.get('ask'), q.get('status'), q.get('src'), q.get('label'))
         assert spec['kind']=='stock' and spec['contract']==1
         assert q.get('bid') and q.get('ask') and q['bid'] > 0, s
+
+    # US500 (S&P 500) via the same SPY perp proxy as US30
+    q5 = st['quotes']['US500']
+    spec5 = st['specs']['US500']
+    print('US500', 'kind', spec5.get('kind'), 'contract', spec5.get('contract'), 'bid', q5.get('bid'), 'ask', q5.get('ask'), 'mid', q5.get('mid'), q5.get('status'), q5.get('src'), q5.get('label'))
+    assert spec5['kind']=='index' and spec5['contract']==1
+    assert q5.get('src')=='proxy' and q5.get('bid') and q5['bid'] > 0
+    assert 7000 <= q5['mid'] <= 8000, ('US500 mid not on S&P scale', q5)
+    assert abs(q5['ask'] - q5['bid'] - 5.0) < 0.15, ('US500 spread should be ~5 points', q5)
+
+    # existing CAD backup with an open NAS100 short still imports
+    prev = pg.evaluate("()=>LT.exportState()")
+    easton = open('/workspace/larptrader-backups/backup-2026-12-02-2335.json').read()
+    pg.evaluate("s=>LT.importState(s)", easton)
+    st_e = pg.evaluate("()=>LT.api('/api/state')")
+    pos_e = st_e['positions']
+    print('BACKUP IMPORT positions', [(x['ticket'], x['symbol'], x['side'], x['lots']) for x in pos_e], 'balance', st_e['metrics']['balance'], 'hist', len(st_e['history']), 'ccy', st_e['account']['currency'])
+    assert st_e['account']['currency']=='CAD'
+    assert abs(st_e['metrics']['balance'] - 13360.39) < 0.02
+    assert any(x['ticket']==10000006 and x['symbol']=='NAS100' and x['side']=='sell' and abs(x['lots']-10.01)<1e-9 for x in pos_e), pos_e
+    assert len(st_e['history'])==5
+    pg.evaluate("s=>LT.importState(s)", prev)
 
     # --- per-trade leverage ---
     q = st['quotes']['EURUSD']
