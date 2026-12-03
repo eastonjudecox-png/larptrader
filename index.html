@@ -156,8 +156,25 @@ html.dark .oclick .ovol{background:#2c2c2e}
 .ohead .otit .ds{font-size:12px;color:var(--gray);margin-top:1px}
 .orow{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:.5px solid var(--line);font-size:16px;background:var(--card)}
 .lotrow{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--card);border-bottom:.5px solid var(--line)}
+#olotrow[hidden],#oamtrow[hidden]{display:none!important}
 .lotrow button{border:0;background:none;color:var(--blue);font-size:18px;font-weight:500;min-width:40px}
-.lotrow #olots{width:80px;text-align:center;font-size:20px;font-weight:500;border:0;background:none;color:var(--txt);-webkit-appearance:none}
+.lotrow #olots,.lotrow #oamt{width:80px;text-align:center;font-size:20px;font-weight:500;border:0;background:none;color:var(--txt);-webkit-appearance:none}
+.modetog{display:flex;align-items:center;justify-content:center;gap:0;padding:8px 16px 0;background:var(--card);border-bottom:0}
+.modetog button{flex:1;max-width:120px;border:.5px solid var(--line);background:var(--bg2);color:var(--gray);font-size:13px;font-weight:600;padding:6px 0}
+.modetog button:first-child{border-radius:8px 0 0 8px}
+.modetog button:last-child{border-radius:0 8px 8px 0}
+.modetog button.on{background:var(--card);color:var(--txt)}
+.levrow{padding:10px 16px 8px;background:var(--card);border-bottom:.5px solid var(--line)}
+.levrow .lab{display:block;font-size:13px;color:var(--gray);margin-bottom:6px}
+.levs{display:flex;flex-wrap:wrap;gap:6px}
+.levs button{border:.5px solid var(--line);background:var(--bg2);color:var(--txt);font-size:13px;font-weight:600;padding:6px 9px;border-radius:8px}
+.levs button.on{background:#3b82f6;color:#fff;border-color:#3b82f6}
+.ometa{padding:8px 16px 10px;background:var(--card);border-bottom:.5px solid var(--line);font-size:14px;color:var(--txt)}
+.ometa .ln{display:flex;justify-content:space-between;padding:2px 0}
+.ometa .ln .k{color:var(--gray)}
+.ometa .approx{color:var(--gray);font-size:12px;margin-top:2px}
+#owarn{display:none;background:#f5a623;color:#fff;text-align:center;padding:10px 14px;font-size:14px;line-height:1.35}
+#owarn.on{display:block}
 .slrow{display:flex;align-items:center;padding:10px 16px;border-bottom:.5px solid var(--line);background:var(--card);gap:8px}
 .slrow .lab{flex:none;white-space:nowrap;min-width:108px;font-size:16px}
 .slrow button{width:36px;height:36px;border:0;background:none;color:var(--blue);font-size:28px;font-weight:300;line-height:1}
@@ -302,12 +319,39 @@ html.dark .oclick .ovol{background:#2c2c2e}
   </div>
   <select id="osym" onchange="fillOrder()" style="display:none"></select>
   <div class="orow" onclick="openSymMenu()"><span>Instant Execution</span><span class="muted">▾</span></div>
-  <div class="lotrow">
+  <div class="modetog" id="omodetog">
+    <button type="button" data-mode="lots" class="on" onclick="setLotMode('lots')">Lots</button>
+    <button type="button" data-mode="amount" onclick="setLotMode('amount')">Amount</button>
+  </div>
+  <div class="lotrow" id="olotrow">
     <button type="button" onclick="stepLots(-5)">−5</button>
     <button type="button" onclick="stepLots(-1)">−1</button>
     <input id="olots" inputmode="decimal" value="0.01">
     <button type="button" onclick="stepLots(1)">+1</button>
     <button type="button" onclick="stepLots(5)">+5</button>
+  </div>
+  <div class="lotrow" id="oamtrow" hidden>
+    <button type="button" onclick="stepAmt(-10)">−10</button>
+    <button type="button" onclick="stepAmt(-1)">−1</button>
+    <input id="oamt" inputmode="decimal" placeholder="CAD">
+    <button type="button" onclick="stepAmt(1)">+1</button>
+    <button type="button" onclick="stepAmt(10)">+10</button>
+  </div>
+  <div class="levrow">
+    <span class="lab">Leverage</span>
+    <div class="levs" id="olevs">
+      <button type="button" data-lev="acct" class="on" onclick="setLev('acct',this)">Acct 1:100</button>
+      <button type="button" data-lev="1" onclick="setLev(1,this)">1x</button>
+      <button type="button" data-lev="2" onclick="setLev(2,this)">2x</button>
+      <button type="button" data-lev="3" onclick="setLev(3,this)">3x</button>
+      <button type="button" data-lev="5" onclick="setLev(5,this)">5x</button>
+      <button type="button" data-lev="10" onclick="setLev(10,this)">10x</button>
+    </div>
+  </div>
+  <div class="ometa" id="ometa">
+    <div class="ln"><span class="k">Margin</span><span id="omarginlive">—</span></div>
+    <div class="ln"><span class="k">Est. liquidation</span><span id="oliq">—</span></div>
+    <div class="approx" id="olotresult" hidden></div>
   </div>
   <div class="slrow">
     <span class="lab">Stop Loss</span>
@@ -337,6 +381,7 @@ html.dark .oclick .ovol{background:#2c2c2e}
     <button type="button" id="btn-buy" onclick="sendOrder('buy')">Buy</button>
   </div>
   <div class="obanner" id="obanner"></div>
+  <div id="owarn"></div>
   <p class="note" style="padding:10px 16px;text-align:center">Paper money only. Stop Loss and Take Profit default to about 0.5% / 1% away from the price.</p>
 </div>
 <span id="cspr" hidden></span>
@@ -413,7 +458,7 @@ function fmt(x, d=2){
 const ccy = () => (S && S.account && S.account.currency) || 'CAD';
 const money = (x, d=2) => fmt(x, d) + ' ' + ccy();
 const signedMoney = (x, d=2) => (x>0?'+':'') + fmt(x, d);
-const SYMDESC = {EURUSD:'Euro vs US Dollar',GBPUSD:'Pound vs US Dollar',USDJPY:'US Dollar vs Japanese Yen',AUDUSD:'Australian Dollar vs US Dollar',USDCAD:'US Dollar vs Canadian Dollar',USDCHF:'US Dollar vs Swiss Franc',XAUUSD:'Gold vs US Dollar',BTCUSD:'Bitcoin vs US Dollar',ETHUSD:'Ethereum vs US Dollar',SOLUSD:'Solana vs US Dollar',XRPUSD:'XRP vs US Dollar',LTCUSD:'Litecoin vs US Dollar',ADAUSD:'Cardano vs US Dollar',DOGEUSD:'Dogecoin vs US Dollar',WIFUSD:'dogwifhat vs US Dollar',SHIBUSD:'Shiba Inu vs US Dollar',PEPEUSD:'Pepe vs US Dollar',BONKUSD:'Bonk vs US Dollar',FLOKIUSD:'FLOKI vs US Dollar',NAS100:'Nasdaq 100',US30:'Dow Jones'};
+const SYMDESC = {EURUSD:'Euro vs US Dollar',GBPUSD:'Pound vs US Dollar',USDJPY:'US Dollar vs Japanese Yen',AUDUSD:'Australian Dollar vs US Dollar',USDCAD:'US Dollar vs Canadian Dollar',USDCHF:'US Dollar vs Swiss Franc',XAUUSD:'Gold vs US Dollar',BTCUSD:'Bitcoin vs US Dollar',ETHUSD:'Ethereum vs US Dollar',SOLUSD:'Solana vs US Dollar',XRPUSD:'XRP vs US Dollar',LTCUSD:'Litecoin vs US Dollar',ADAUSD:'Cardano vs US Dollar',DOGEUSD:'Dogecoin vs US Dollar',WIFUSD:'dogwifhat vs US Dollar',SHIBUSD:'Shiba Inu vs US Dollar',PEPEUSD:'Pepe vs US Dollar',BONKUSD:'Bonk vs US Dollar',FLOKIUSD:'FLOKI vs US Dollar',NAS100:'Nasdaq 100',US30:'Dow Jones',NVDA:'NVIDIA',AMD:'Advanced Micro Devices',AAPL:'Apple',AMZN:'Amazon',MSFT:'Microsoft',TSLA:'Tesla',GOOGL:'Alphabet',META:'Meta Platforms'};
 const symDesc = s => SYMDESC[s] || s;
 const tm = s => s ? new Date(String(s).replace(' ','T')).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : '';
 const dt = s => s ? new Date(s.replace(' ','T').replace(/\+00:00$/,'Z')).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
@@ -473,7 +518,7 @@ function renderLive(){
   const filter = (qFilter||'').trim().toUpperCase();
   const rows = S.symbols.filter(s => !filter || s.indexOf(filter) !== -1).map(s => quoteRow(s));
   $('quotes').innerHTML = rows.join('') || '<div class="note">No symbols match that search.</div>';
-  $('qnote').innerHTML = `Crypto: Coinbase live ticks · Forex: Kraken (~2 s, live stream on the open chart) · USDJPY: Binance BTCJPY÷BTCUSDT · Gold: Binance gold perp · NAS100 / US30: QQQ / SPY proxies. Bid/ask = real mid ± fixed spread. ${streamOk?'<span class=up>● live</span>':'<span class=dn>● waiting for prices</span>'} ${tm(S.quotes_time)}`;
+  $('qnote').innerHTML = `Crypto: Coinbase live ticks · Forex: Kraken (~2 s, live stream on the open chart) · USDJPY: Binance BTCJPY÷BTCUSDT · Gold: Binance gold perp · NAS100 / US30: QQQ / SPY proxies · US stocks: Binance share perps. Bid/ask = real mid ± fixed spread. ${streamOk?'<span class=up>● live</span>':'<span class=dn>● waiting for prices</span>'} ${tm(S.quotes_time)}`;
   renderTradeLive(); chartTick();
   if ($('sheet').classList.contains('on')) updOrderPx();
 }
@@ -528,7 +573,7 @@ function renderTradeLive(){
       </div>
       <span class="pl ${plClass(p.profit)}">${fmt(p.profit)}</span>
       <div class="acts">
-        <div class="s" style="margin:6px 0">S/L ${p.sl.toFixed(d)}  T/P ${p.tp.toFixed(d)}  #${p.ticket}</div>
+        <div class="s" style="margin:6px 0">S/L ${p.sl.toFixed(d)}  T/P ${p.tp.toFixed(d)}  ${levTxt(p.leverage)}  Liq ${p.liq_price!=null?Number(p.liq_price).toFixed(d):'—'}  #${p.ticket}</div>
         <button class="btn red wide" onclick="event.stopPropagation();closePos(${p.ticket})">Close position at market</button>
         <button class="btn gray wide" onclick="event.stopPropagation();openModify(${p.ticket})">Modify position</button>
         <button class="btn gray wide" onclick="event.stopPropagation();curSym='${p.symbol}';setTab('charts')">Chart</button>
@@ -579,14 +624,14 @@ function renderFull(){
         <div class="s"><span>${x.open_price.toFixed(d)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
       const sl = /SL/i.test(x.exit||''), tp = /TP/i.test(x.exit||'');
       rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">out ${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="pl ${plClass(x.profit)}">${money(x.profit)}</span></div>
-        <div class="s"><span>${x.close_price.toFixed(d)}${sl?' · SL':tp?' · TP':''}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
+        <div class="s"><span>${x.close_price.toFixed(d)}${sl?' · SL':tp?' · TP':''}${x.exit==='Liquidated'?' · Liquidated':''} · ${levTxt(x.leverage)}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
     });
     $('deals').innerHTML = rows.join('');
   } else {
     $('deals').innerHTML = list.map(x => {
       const d = (Q[x.symbol]||{}).digits ?? 5;
       return `<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl ${plClass(x.profit)}">${money(x.profit)}</span></div>
-        <div class="s"><span>${x.open_price.toFixed(d)} → ${x.close_price.toFixed(d)}</span><span>${x.exit||''}${x.mode==='manual' && x.exit!=='manual'?' · manual':''}</span></div>
+        <div class="s"><span>${x.open_price.toFixed(d)} → ${x.close_price.toFixed(d)}</span><span>${levTxt(x.leverage)}${x.exit?' · '+x.exit:''}${x.mode==='manual' && x.exit!=='manual'?' · manual':''}</span></div>
         <div class="s"><span>#${x.ticket}</span><span>${dt(x.close_time)}</span></div></div>`;
     }).join('');
   }
@@ -1177,6 +1222,9 @@ function openOrder(sym, side){
   $('olots').value = (chartLots || 0.01).toFixed(2);
   $('oerr').textContent = '';
   if ($('obanner')) $('obanner').classList.remove('on');
+  if ($('owarn')) $('owarn').classList.remove('on');
+  document.querySelectorAll('#olevs button').forEach(b => b.classList.toggle('on', b.dataset.lev === 'acct'));
+  setLotMode('lots');
   fillOrder(side || oside || 'buy');
   $('sheet').classList.add('on'); $('sheetbg').classList.add('on');
 }
@@ -1193,16 +1241,39 @@ function fillOrder(side){
   updOrderPx();
 }
 function updOrderPx(){
-  const s = $('osym').value, q = S.quotes[s]; if (!q || q.bid==null) return;
+  const s = $('osym').value, q = S && S.quotes[s]; if (!q || q.bid==null) return;
   $('obid').innerHTML = pipette(q.bid, q.digits);
   $('oask').innerHTML = pipette(q.ask, q.digits);
   if ($('omargin')) $('omargin').textContent = q.status==='live' ? `spread ${q.spread}` : 'market closed';
+  const spec = LT.config && LT.config.symbols[s];
+  const lots = ticketLots(), lev = selectedLev();
+  const entry = oside==='buy' ? q.ask : q.bid;
+  if (spec && LT.marginAcct && q.mid > 0 && lots > 0) {
+    const mgn = LT.marginAcct(spec, lots, q.mid, lev);
+    if ($('omarginlive')) $('omarginlive').textContent = fmt(mgn) + ' ' + ccy();
+    const liq = LT.liqPrice(spec, oside, lots, entry, lev, q.mid);
+    if ($('oliq')) $('oliq').textContent = (liq != null) ? Number(liq).toFixed(q.digits) : '—';
+    const res = $('olotresult');
+    if (res) {
+      res.hidden = lotMode !== 'amount';
+      if (lotMode === 'amount') res.textContent = '≈ ' + lotsTxt(lots) + ' lots';
+    }
+    const sl = parseFloat($('osl').value);
+    let warn = '';
+    if (liq != null && isFinite(sl)) {
+      if (oside==='buy' && sl < liq) warn = 'Stop loss is beyond the estimated liquidation price (' + Number(liq).toFixed(q.digits) + '). The position would be liquidated first.';
+      if (oside==='sell' && sl > liq) warn = 'Stop loss is beyond the estimated liquidation price (' + Number(liq).toFixed(q.digits) + '). The position would be liquidated first.';
+    }
+    const w = $('owarn');
+    if (w) { w.textContent = warn; w.classList.toggle('on', !!warn); }
+  }
 }
 function stepLots(k){
   const v = Math.max(0.01, Math.round((parseFloat($('olots').value||0)+k)*100)/100);
   $('olots').value = v.toFixed(2);
   chartLots = v;
   if ($('cvol')) $('cvol').textContent = v.toFixed(2);
+  updOrderPx();
 }
 function nudgePrice(id, dir){
   if (!S) return;
@@ -1212,13 +1283,73 @@ function nudgePrice(id, dir){
   const step = Math.pow(10, -(q.digits - 1));
   el.value = (cur + dir * step).toFixed(q.digits);
 }
-function nudgeSL(d){ nudgePrice('osl', d); }
-function nudgeTP(d){ nudgePrice('otp', d); }
+function nudgeSL(d){ nudgePrice('osl', d); updOrderPx(); }
+function nudgeTP(d){ nudgePrice('otp', d); updOrderPx(); }
 function lotsTxt(n){ return (Number(n) % 1 === 0) ? Number(n).toFixed(0) : Number(n).toFixed(2); }
+function levTxt(L){
+  const n = +L;
+  if (!n) return '1:100';
+  if (n === 1 || n === 2 || n === 3 || n === 5 || n === 10) return n + 'x';
+  return '1:' + n;
+}
+let lotMode = 'lots';
+function selectedLev(){
+  const b = document.querySelector('#olevs button.on');
+  if (!b || b.dataset.lev === 'acct') return (S && S.account && S.account.leverage) || 100;
+  return +b.dataset.lev;
+}
+function setLev(v, btn){
+  document.querySelectorAll('#olevs button').forEach(b => b.classList.toggle('on', b === btn));
+  if (lotMode === 'amount') syncLotsFromAmt();
+  updOrderPx();
+}
+function setLotMode(mode){
+  lotMode = mode;
+  document.querySelectorAll('#omodetog button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  const lotsOn = mode === 'lots';
+  if ($('olotrow')) $('olotrow').hidden = !lotsOn;
+  if ($('oamtrow')) $('oamtrow').hidden = lotsOn;
+  if (!lotsOn) {
+    const spec = LT.config.symbols[$('osym').value], q = S && S.quotes[$('osym').value];
+    const lots = parseFloat($('olots').value||0) || 0.01;
+    if (spec && q && q.mid && LT.notionalAcct) {
+      const mgn = LT.marginAcct(spec, lots, q.mid, selectedLev());
+      $('oamt').value = mgn.toFixed(2);
+    }
+  } else {
+    syncLotsFromAmt();
+  }
+  updOrderPx();
+}
+function syncLotsFromAmt(){
+  if (lotMode !== 'amount' || !LT.amountToLots) return;
+  const amt = parseFloat($('oamt').value||0);
+  if (!(amt > 0)) return;
+  const lots = LT.amountToLots($('osym').value, amt, selectedLev());
+  $('olots').value = lots.toFixed(2);
+  chartLots = lots;
+  if ($('cvol')) $('cvol').textContent = lots.toFixed(2);
+}
+function ticketLots(){
+  if (lotMode === 'amount' && LT.amountToLots) {
+    const amt = parseFloat($('oamt').value||0);
+    return LT.amountToLots($('osym').value, amt, selectedLev());
+  }
+  return Math.max(0.01, parseFloat($('olots').value||0) || 0.01);
+}
+function stepAmt(k){
+  const v = Math.max(0, Math.round((parseFloat($('oamt').value||0)+k)*100)/100);
+  $('oamt').value = v.toFixed(2);
+  syncLotsFromAmt();
+  updOrderPx();
+}
 async function sendOrder(side){
   if (side !== oside) fillOrder(side);
   oside = side;
-  const body = {symbol:$('osym').value, side, lots:$('olots').value, sl:$('osl').value, tp:$('otp').value};
+  if (lotMode === 'amount') syncLotsFromAmt();
+  const levBtn = document.querySelector('#olevs button.on');
+  const lev = (!levBtn || levBtn.dataset.lev === 'acct') ? 'acct' : +levBtn.dataset.lev;
+  const body = {symbol:$('osym').value, side, lots:ticketLots(), sl:$('osl').value, tp:$('otp').value, leverage:lev};
   let r;
   try { r = await api('/api/order', body); }
   catch(e) { $('oerr').textContent = 'Connection hiccup: the order was NOT confirmed. Check Trade → Positions before trying again.'; refresh(); return; }
@@ -1287,6 +1418,11 @@ async function tryUnlock(){
   sessionStorage.setItem(UNLOCK_KEY,'1'); $('lockerr').textContent=''; $('lockpin').value=''; showLock(false);
 }
 $('lockpin').addEventListener('keydown', e => { if (e.key==='Enter') tryUnlock(); });
+
+if ($('olots')) $('olots').addEventListener('input', () => { chartLots = parseFloat($('olots').value||0) || chartLots; updOrderPx(); });
+if ($('oamt')) $('oamt').addEventListener('input', () => { syncLotsFromAmt(); updOrderPx(); });
+if ($('osl')) $('osl').addEventListener('input', updOrderPx);
+if ($('otp')) $('otp').addEventListener('input', updOrderPx);
 async function togglePassUI(){
   const rec = passRecord();
   if (rec) {

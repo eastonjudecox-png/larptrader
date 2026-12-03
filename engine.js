@@ -41,6 +41,63 @@ function notionalAcct(sp, lots, px) {
   return acctCcy() === 'USD' ? usd : usd * usdCad();
 }
 const marginAcct = (sp, lots, px, lev) => notionalAcct(sp, lots, px) / lev;
+const LEV_CHOICES = [1, 2, 3, 5, 10];
+function posLeverage(p) {
+  const L = p && +p.leverage;
+  if (LEV_CHOICES.indexOf(L) >= 0) return L;
+  if (isFinite(L) && L > 0) return L;
+  return (ST && ST.leverage) || (CFG.account && CFG.account.leverage) || 100;
+}
+function liqPrice(sp, side, lots, open, lev, midForNotional) {
+  if (!sp || !(lots > 0) || !(open > 0) || !(lev > 0)) return null;
+  const px = (midForNotional > 0) ? midForNotional : open;
+  const N = notionalAcct(sp, lots, px), M = N / lev, maxLoss = Math.max(0, M - 0.005 * N);
+  if (!(maxLoss > 0)) return null;
+  const k = sp.contract * lots;
+  let c;
+  const usdQuoted = sp.quote === 'USD' || sp.quote === acctCcy();
+  if (usdQuoted) {
+    const coeff = (sp.quote === acctCcy()) ? 1 : (acctCcy() === 'USD' ? 1 : usdCad());
+    const den = coeff * k;
+    if (!(den > 0)) return null;
+    c = side === 'buy' ? open - maxLoss / den : open + maxLoss / den;
+  } else {
+    const coeff = acctCcy() === 'USD' ? k : k * usdCad();
+    if (!(coeff > 0)) return null;
+    if (side === 'buy') c = open / (1 + maxLoss / coeff);
+    else {
+      const den = 1 - maxLoss / coeff;
+      if (!(den > 0)) return null;
+      c = open / den;
+    }
+  }
+  if (!(c > 0) || !isFinite(c)) return null;
+  return rnd(c, sp.digits);
+}
+function liqPriceFor(p) {
+  const sp = SPEC[p.symbol]; if (!sp) return null;
+  const mid = (p.last_mid != null) ? p.last_mid : p.open_price;
+  return liqPrice(sp, p.side, p.lots, p.open_price, posLeverage(p), mid);
+}
+function amountToLots(sym, amount, lev, mid) {
+  const sp = SPEC[sym]; if (!sp) return CFG.risk.min_lots;
+  const step = CFG.risk.lot_step, min = CFG.risk.min_lots, max = CFG.risk.max_lots;
+  const px = mid || (Q[sym] && Q[sym].mid);
+  if (!(amount > 0) || !(lev > 0) || !(px > 0)) return min;
+  const n1 = notionalAcct(sp, 1, px);
+  if (!(n1 > 0)) return min;
+  let lots = Math.round((amount * lev / n1) / step) * step;
+  if (lots < min) lots = min;
+  if (lots > max) lots = max;
+  return rnd(lots, 2);
+}
+function hydratePositions() {
+  (ST.positions || []).forEach(p => {
+    if (p.leverage == null || p.leverage === '') p.leverage = ST.leverage;
+    p.liq_price = liqPriceFor(p);
+  });
+}
+
 
 // ---------------- state ----------------
 function newState() {
@@ -82,6 +139,7 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
 
 // ---------------- quotes ----------------
 const Q = {}; SYMS.forEach(s => { Q[s] = { status: 'loading…', digits: SPEC[s].digits, kind: SPEC[s].kind }; });
+hydratePositions();
 let qTime = null, lastAnyTick = 0;
 function marketOpen(kind) {
   if (kind === 'crypto') return true;
@@ -141,22 +199,41 @@ async function pollJPY() {
   const m = {}; j.forEach(x => { m[x.symbol] = (+x.bidPrice + +x.askPrice) / 2; });
   if (m.BTCJPY && m.BTCUSDT) put('USDJPY', m.BTCJPY / m.BTCUSDT, 'binance', 'BTCJPY÷BTCUSDT ~2s');
 }
-// Binance USD-M futures: XAUUSDT (spot gold perp), QQQUSDT, SPYUSDT (index proxies)
+// Binance USD-M futures: gold, QQQ/SPY index proxies, and stock perps (1 share = 1 lot)
+const FUT_TICK = { XAUUSD: 'XAUUSDT', NAS100: 'QQQUSDT', US30: 'SPYUSDT',
+  NVDA: 'NVDAUSDT', AMD: 'AMDUSDT', AAPL: 'AAPLUSDT', AMZN: 'AMZNUSDT',
+  MSFT: 'MSFTUSDT', TSLA: 'TSLAUSDT', GOOGL: 'GOOGLUSDT', META: 'METAUSDT' };
+const FUT_MULT = { NAS100: NAS_RATIO, US30: US30_RATIO };
+function futMult(sym) { return FUT_MULT[sym] || 1; }
+function futSrc(sym) { return (sym === 'NAS100' || sym === 'US30') ? 'proxy' : 'binance'; }
+function futLabel(sym) {
+  if (sym === 'XAUUSD') return 'Binance gold perp ~2s';
+  if (sym === 'NAS100') return 'QQQ proxy ~2s';
+  if (sym === 'US30') return 'SPY proxy ~2s';
+  return 'Binance ' + sym + ' perp ~2s';
+}
+function futCandleSrc(sym) {
+  if (sym === 'XAUUSD') return 'Binance gold perp';
+  if (sym === 'NAS100') return 'Binance QQQ proxy';
+  if (sym === 'US30') return 'Binance SPY proxy';
+  return 'Binance ' + sym + ' perp';
+}
 async function fbook(sym) { const j = await getJSON('https://fapi.binance.com/fapi/v1/ticker/bookTicker?symbol=' + sym); return (+j.bidPrice + +j.askPrice) / 2; }
 async function pollFut() {
-  const [g, q, s] = await Promise.allSettled([fbook('XAUUSDT'), fbook('QQQUSDT'), fbook('SPYUSDT')]);
-  if (g.status === 'fulfilled') put('XAUUSD', g.value, 'binance', 'Binance gold perp ~2s');
-  if (q.status === 'fulfilled') put('NAS100', q.value * NAS_RATIO, 'proxy', 'QQQ proxy ~2s');
-  if (s.status === 'fulfilled') put('US30', s.value * US30_RATIO, 'proxy', 'SPY proxy ~2s');
+  const entries = Object.entries(FUT_TICK);
+  const rs = await Promise.allSettled(entries.map(([, tk]) => fbook(tk)));
+  entries.forEach(([sym], i) => {
+    if (rs[i].status === 'fulfilled') put(sym, rs[i].value * futMult(sym), futSrc(sym), futLabel(sym));
+  });
 }
 function applyFallbacks() {
   if (!fresh('XAUUSD', 15) && kr.paxg) put('XAUUSD', kr.paxg, 'kraken', 'PAXG (Kraken) ~2s');
   if (!fresh('USDJPY', 15) && kr.jpy) put('USDJPY', kr.jpy, 'kraken', 'XBT cross (Kraken) ~2s');
 }
 async function seedHL() {
-  for (const [sym, tk] of [['XAUUSD', 'XAUUSDT'], ['NAS100', 'QQQUSDT'], ['US30', 'SPYUSDT']]) {
+  for (const [sym, tk] of Object.entries(FUT_TICK)) {
     getJSON('https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=' + tk).then(j => {
-      const k = sym === 'NAS100' ? NAS_RATIO : (sym === 'US30' ? US30_RATIO : 1), q = Q[sym];
+      const k = futMult(sym), q = Q[sym];
       q.low = +j.lowPrice * k; q.high = +j.highPrice * k; q._seeded = true; if (+j.openPrice > 0) setOpen(sym, +j.openPrice * k);
     }).catch(() => {});
   }
@@ -204,21 +281,23 @@ function posProfit(p, m) {
 }
 function metrics(m) {
   let floating = 0, margin = 0;
-  ST.positions.forEach(p => { floating += posProfit(p, m); const mm = m[p.symbol] != null ? m[p.symbol] : (p.last_mid != null ? p.last_mid : p.open_price); margin += marginAcct(SPEC[p.symbol], p.lots, mm, ST.leverage); });
+  ST.positions.forEach(p => { floating += posProfit(p, m); const mm = m[p.symbol] != null ? m[p.symbol] : (p.last_mid != null ? p.last_mid : p.open_price); margin += marginAcct(SPEC[p.symbol], p.lots, mm, posLeverage(p)); p.liq_price = liqPriceFor(p); });
   const eq = ST.balance + floating;
   return { balance: rnd(ST.balance, 2), equity: rnd(eq, 2), margin: rnd(margin, 2), free_margin: rnd(eq - margin, 2), floating: rnd(floating, 2),
     margin_level: margin > 0 ? rnd(100 * eq / margin, 2) : null };
 }
-function openPos(sym, side, lots, sl, tp, mid, t, mode) {
+function openPos(sym, side, lots, sl, tp, mid, t, mode, lev) {
   const sp = SPEC[sym], [bid, ask] = bidAsk(sp, mid), price = side === 'buy' ? ask : bid, d = sp.digits;
-  const p = { ticket: ST.next_ticket, symbol: sym, side, lots, open_time: t, open_price: price, sl: rnd(sl, d), tp: rnd(tp, d), mode, last_mid: mid };
+  const leverage = (lev != null) ? lev : ST.leverage;
+  const p = { ticket: ST.next_ticket, symbol: sym, side, lots, open_time: t, open_price: price, sl: rnd(sl, d), tp: rnd(tp, d), mode, last_mid: mid, leverage };
+  p.liq_price = liqPriceFor(p);
   ST.next_ticket++; ST.positions.push(p); save(); return p;
 }
 function closePos(p, price, t, why) {
   const sp = SPEC[p.symbol], pnl = rnd(profitAcct(sp, p.side, p.lots, p.open_price, price), 2);
   ST.balance = rnd(ST.balance + pnl, 2);
   ST.positions.splice(ST.positions.indexOf(p), 1);
-  const deal = {}; ['ticket', 'symbol', 'side', 'lots', 'open_time', 'open_price', 'sl', 'tp', 'mode'].forEach(k => deal[k] = p[k]);
+  const deal = {}; ['ticket', 'symbol', 'side', 'lots', 'open_time', 'open_price', 'sl', 'tp', 'mode', 'leverage'].forEach(k => deal[k] = p[k]);
   Object.assign(deal, { close_time: t, close_price: price, profit: pnl, exit: why });
   ST.history.push(deal); save(); return deal;
 }
@@ -230,9 +309,19 @@ function tickStops() {
   let changed = false;
   ST.positions.slice().forEach(p => {
     const q = Q[p.symbol]; if (!q || q.status !== 'live' || q.bid == null || !fresh(p.symbol, 120)) return;
-    const d = SPEC[p.symbol].digits;
-    if (p.side === 'buy') { if (q.bid <= p.sl) { closePos(p, q.bid, iso(), 'SL (tick)'); changed = true; } else if (q.bid >= p.tp) { closePos(p, p.tp, iso(), 'TP (tick)'); changed = true; } }
-    else { if (q.ask >= p.sl) { closePos(p, q.ask, iso(), 'SL (tick)'); changed = true; } else if (q.ask <= p.tp) { closePos(p, p.tp, iso(), 'TP (tick)'); changed = true; } }
+    const d = SPEC[p.symbol].digits, liq = liqPriceFor(p);
+    p.liq_price = liq;
+    if (p.side === 'buy') {
+      const hitLiq = liq != null && q.mid <= liq, hitSL = q.bid <= p.sl;
+      if (hitSL && (liq == null || p.sl >= liq)) { closePos(p, q.bid, iso(), 'SL (tick)'); changed = true; }
+      else if (hitLiq) { closePos(p, q.bid, iso(), 'Liquidated'); changed = true; }
+      else if (q.bid >= p.tp) { closePos(p, p.tp, iso(), 'TP (tick)'); changed = true; }
+    } else {
+      const hitLiq = liq != null && q.mid >= liq, hitSL = q.ask >= p.sl;
+      if (hitSL && (liq == null || p.sl <= liq)) { closePos(p, q.ask, iso(), 'SL (tick)'); changed = true; }
+      else if (hitLiq) { closePos(p, q.ask, iso(), 'Liquidated'); changed = true; }
+      else if (q.ask <= p.tp) { closePos(p, p.tp, iso(), 'TP (tick)'); changed = true; }
+    }
   });
   if (changed) emit();
 }
@@ -293,8 +382,7 @@ async function fetchBars(sym, tf) {
   else if (KMAP[sym]) { bars = await krCandles(sym, tf); src = 'Kraken'; }
   else if (sym === 'USDJPY') { bars = await jpyCandles(tf); src = 'Binance BTCJPY÷BTCUSDT'; }
   else if (sym === 'XAUUSD') { try { bars = await bnCandles(FUT, 'XAUUSDT', tf, 1); src = 'Binance gold perp'; } catch (e) { bars = await krCandles('PAXGUSD', tf); src = 'Kraken PAXG'; } }
-  else if (sym === 'NAS100') { bars = await bnCandles(FUT, 'QQQUSDT', tf, NAS_RATIO); src = 'Binance QQQ proxy'; }
-  else if (sym === 'US30') { bars = await bnCandles(FUT, 'SPYUSDT', tf, US30_RATIO); src = 'Binance SPY proxy'; }
+  else if (FUT_TICK[sym]) { bars = await bnCandles(FUT, FUT_TICK[sym], tf, futMult(sym)); src = futCandleSrc(sym); }
   const d = sp.digits;
   return { src, bars: bars.map(b => ({ time: b.time, open: rnd(b.open, d), high: rnd(b.high, d), low: rnd(b.low, d), close: rnd(b.close, d) })) };
 }
@@ -377,18 +465,23 @@ async function catchUp() {
         const from = Math.max(last, Date.parse(p.open_time) / 1000);
         if (b.time < from + 1 || b.time + TFSEC[tf] > nowS() + TFSEC[tf]) continue;
         const t = iso(b.time);
+        const liq = liqPriceFor(p);
         if (p.side === 'buy') {
-          if (b.low - half <= p.sl) closed.push(closePos(p, rnd(Math.min(b.open - half, p.sl), d), t, 'SL (while away)'));
+          const hitLiq = liq != null && b.low <= liq, hitSL = b.low - half <= p.sl;
+          if (hitSL && (liq == null || p.sl >= liq)) closed.push(closePos(p, rnd(Math.min(b.open - half, p.sl), d), t, 'SL (while away)'));
+          else if (hitLiq) closed.push(closePos(p, rnd(Math.min(b.open, liq), d), t, 'Liquidated'));
           else if (b.high - half >= p.tp) closed.push(closePos(p, p.tp, t, 'TP (while away)'));
         } else {
-          if (b.high + half >= p.sl) closed.push(closePos(p, rnd(Math.max(b.open + half, p.sl), d), t, 'SL (while away)'));
+          const hitLiq = liq != null && b.high >= liq, hitSL = b.high + half >= p.sl;
+          if (hitSL && (liq == null || p.sl <= liq)) closed.push(closePos(p, rnd(Math.max(b.open + half, p.sl), d), t, 'SL (while away)'));
+          else if (hitLiq) closed.push(closePos(p, rnd(Math.max(b.open, liq), d), t, 'Liquidated'));
           else if (b.low + half <= p.tp) closed.push(closePos(p, p.tp, t, 'TP (while away)'));
         }
       }
     }
   }
   ST.last_check = nowS(); save();
-  if (closed.length && LT.onNotice) LT.onNotice(closed.length + ' position(s) hit SL/TP while you were away. See History.');
+  if (closed.length && LT.onNotice) LT.onNotice(closed.length + ' position(s) hit SL/TP or were liquidated while you were away. See History.');
   emit();
 }
 function stamp() { if (ST.positions.length) { ST.last_check = nowS(); save(); } }
@@ -399,7 +492,7 @@ window.addEventListener('pagehide', stamp);
 // ---------------- the "API" the UI talks to ----------------
 const quotesCopy = () => { const o = {}; SYMS.forEach(s => { const q = Q[s], c = {}; for (const k in q) if (k[0] !== '_') c[k] = q[k]; o[s] = c; }); return o; };
 const closedPL = () => rnd(ST.history.reduce((a, x) => a + x.profit, 0), 2);
-const posView = () => ST.positions.map(p => ({ ticket: p.ticket, symbol: p.symbol, side: p.side, lots: p.lots, open_price: p.open_price, current: p.current, sl: p.sl, tp: p.tp, profit: p.profit, mode: p.mode, open_time: p.open_time }));
+const posView = () => ST.positions.map(p => ({ ticket: p.ticket, symbol: p.symbol, side: p.side, lots: p.lots, open_price: p.open_price, current: p.current, sl: p.sl, tp: p.tp, profit: p.profit, mode: p.mode, open_time: p.open_time, leverage: posLeverage(p), liq_price: (p.liq_price != null ? p.liq_price : liqPriceFor(p)) }));
 function livePayload() { const m = metrics(mids()); return { quotes: quotesCopy(), quotes_time: qTime, metrics: m, positions: posView(), feed_age: (Date.now() - lastAnyTick) / 1000, save_failed: saveFail }; }
 function fail(msg) { return { ok: false, error: msg }; }
 async function api(path, body) {
@@ -430,9 +523,15 @@ function order(j) {
   const [bid, ask] = bidAsk(sp, q.mid), px = side === 'buy' ? ask : bid;
   if (side === 'buy' && !(sl < bid && tp > px)) return fail(`for a BUY, stop loss must be below ${bid} and take profit above ${px}`);
   if (side === 'sell' && !(sl > ask && tp < px)) return fail(`for a SELL, stop loss must be above ${ask} and take profit below ${px}`);
-  const m = metrics(mids()), need = marginAcct(sp, lots, q.mid, ST.leverage);
+  let lev = ST.leverage;
+  if (j.leverage != null && j.leverage !== '' && String(j.leverage).toLowerCase() !== 'acct') {
+    const L = +j.leverage;
+    if (LEV_CHOICES.indexOf(L) < 0) return fail('leverage must be 1, 2, 3, 5 or 10');
+    lev = L;
+  }
+  const m = metrics(mids()), need = marginAcct(sp, lots, q.mid, lev);
   if (need > m.free_margin) return fail(`not enough free margin: needs ${need.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, free ${m.free_margin.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-  const p = openPos(sym, side, lots, sl, tp, q.mid, iso(), 'manual');
+  const p = openPos(sym, side, lots, sl, tp, q.mid, iso(), 'manual', lev);
   return { ok: true, position: p };
 }
 function modifyOrder(j) {
@@ -468,7 +567,7 @@ function importState(txt) {
     ST = newState(); migratedFrom = s.currency || 'USD'; save(); emit();
     throw new Error('That backup was in ' + (s.currency || 'USD') + '. It was archived, and a fresh 10,000.00 CAD account was started.');
   }
-  ST = s; save(); emit();
+  ST = s; hydratePositions(); save(); emit();
 }
 
 // subscribers get a live push once a second (like the SSE stream)
@@ -523,8 +622,17 @@ document.addEventListener('visibilitychange', () => {
   else kwsStart();
 });
 
+function testPut(sym, mid) {
+  put(sym, mid, 'test', 'test');
+  const q = Q[sym];
+  if (q) { q.status = 'live'; q.ts = nowS(); }
+  tickStops();
+  emit();
+  return livePayload();
+}
 const LT = { api, subscribe: f => subs.push(f), exportState, importState, config: CFG, onNotice: null, symbols: SYMS,
-  onTick: f => { tickHook = f; }, onCandles: f => { candlesHook = f; }, setFocusSymbol };
+  onTick: f => { tickHook = f; }, onCandles: f => { candlesHook = f; }, setFocusSymbol,
+  marginAcct, notionalAcct, profitAcct, liqPrice, liqPriceFor, amountToLots, posLeverage, testPut };
 window.LT = LT;
 startFeeds();
 setTimeout(catchUp, 2500);

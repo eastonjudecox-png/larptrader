@@ -202,6 +202,78 @@ window.LT_CONFIG={
    "digits": 9,
    "spread_points": 48,
    "bot": false
+  },
+  "NVDA": {
+   "kind": "stock",
+   "base": "NVDA",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 2,
+   "spread_points": 5,
+   "bot": false
+  },
+  "AMD": {
+   "kind": "stock",
+   "base": "AMD",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 2,
+   "spread_points": 5,
+   "bot": false
+  },
+  "AAPL": {
+   "kind": "stock",
+   "base": "AAPL",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 2,
+   "spread_points": 5,
+   "bot": false
+  },
+  "AMZN": {
+   "kind": "stock",
+   "base": "AMZN",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 2,
+   "spread_points": 5,
+   "bot": false
+  },
+  "MSFT": {
+   "kind": "stock",
+   "base": "MSFT",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 2,
+   "spread_points": 5,
+   "bot": false
+  },
+  "TSLA": {
+   "kind": "stock",
+   "base": "TSLA",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 2,
+   "spread_points": 5,
+   "bot": false
+  },
+  "GOOGL": {
+   "kind": "stock",
+   "base": "GOOGL",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 2,
+   "spread_points": 5,
+   "bot": false
+  },
+  "META": {
+   "kind": "stock",
+   "base": "META",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 2,
+   "spread_points": 5,
+   "bot": false
   }
  }
 };
