@@ -104,6 +104,15 @@ window.LT_CONFIG={
    "spread_points": 15,
    "bot": true
   },
+  "US500": {
+   "kind": "index",
+   "base": "US500",
+   "quote": "USD",
+   "contract": 1,
+   "digits": 1,
+   "spread_points": 50,
+   "bot": true
+  },
   "ETHUSD": {
    "kind": "crypto",
    "base": "ETH",

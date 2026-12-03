@@ -4,8 +4,8 @@
 'use strict';
 const CFG = window.LT_CONFIG, SPEC = CFG.symbols, SYMS = Object.keys(SPEC);
 const KEY = 'larptrader.v1', ARCH = 'larptrader.archive.v1';
-// Index proxies: Binance QQQ / SPY perps x a fixed ratio calibrated to NDX / DJIA futures (Dec 2 2026)
-const NAS_RATIO = 41.11, US30_RATIO = 69.14;
+// Index proxies: Binance QQQ / SPY perps x a fixed ratio calibrated to NDX / DJIA / ES futures (Dec 2 2026)
+const NAS_RATIO = 41.11, US30_RATIO = 69.14, US500_RATIO = 10.017;
 const CB_IDS = {}; SYMS.forEach(s => { if (SPEC[s].kind === 'crypto') CB_IDS[s] = SPEC[s].base + '-USD'; });
 const nowS = () => Date.now() / 1000;
 const iso = ts => new Date((ts == null ? Date.now() : ts * 1000)).toISOString();
@@ -162,6 +162,7 @@ function put(sym, mid, src, label, hl) {
   if (q.ask != null && ask !== q.ask) q.askDir = ask > q.ask ? 1 : -1;
   else if (q.askDir == null) q.askDir = q.dir || 0;
   q.mid = mid; q.bid = bid; q.ask = ask; q.spread = sp.spread_points; q.digits = sp.digits; q.kind = sp.kind;
+  FEED_STAT.ticks[sym] = (FEED_STAT.ticks[sym] || 0) + 1;
   q.ts = t; q.time = iso(t); q.src = src; q.label = label;
   q.status = marketOpen(sp.kind) ? 'live' : 'closed';
   if (hl && q._seeded !== true) { q.low = hl[0]; q.high = hl[1]; q._seeded = true; }
@@ -177,10 +178,15 @@ function touch(sym) { const q = Q[sym]; if (q && q.mid != null) { q.ts = nowS();
 const mids = () => { const m = {}; SYMS.forEach(s => { if (Q[s].mid != null) m[s] = Q[s].mid; }); return m; };
 
 // ---------------- network ----------------
+const FEED_STAT = { ok: 0, err: {}, ticks: {} };
 async function getJSON(url, ms) {
   const c = new AbortController(), to = setTimeout(() => c.abort(), ms || 7000);
-  try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); }
-  finally { clearTimeout(to); }
+  try {
+    const r = await fetch(url, { signal: c.signal, cache: 'no-store' });
+    if (!r.ok) { FEED_STAT.err[r.status] = (FEED_STAT.err[r.status] || 0) + 1; throw new Error('http ' + r.status); }
+    FEED_STAT.ok++;
+    return await r.json();
+  } finally { clearTimeout(to); }
 }
 const fresh = (sym, sec) => Q[sym].ts != null && nowS() - Q[sym].ts < sec;
 
@@ -191,7 +197,7 @@ async function pollKraken() {
   const j = await getJSON('https://api.kraken.com/0/public/Ticker?pair=EURUSD,GBPUSD,AUDUSD,USDCAD,USDCHF,PAXGUSD,XBTJPY,XBTUSD');
   const r = j.result || {};
   const mid = v => { const b = +v.b[0], a = +v.a[0], l = +v.c[0], m = (a + b) / 2; return (a - b) / m < 0.0008 ? m : l; };
-  for (const s in KMAP) { const v = r[KMAP[s]]; if (v) { put(s, mid(v), 'kraken', 'Kraken ~2s', [+v.l[1], +v.h[1]]); if (+v.o) setOpen(s, +v.o); } }
+  for (const s in KMAP) { const v = r[KMAP[s]]; if (v) { put(s, mid(v), 'kraken', 'Kraken ~1s', [+v.l[1], +v.h[1]]); if (+v.o) setOpen(s, +v.o); } }
   if (r.PAXGUSD) kr.paxg = mid(r.PAXGUSD);
   if (r.XXBTZJPY && r.XXBTZUSD) kr.jpy = mid(r.XXBTZJPY) / mid(r.XXBTZUSD);
 }
@@ -199,38 +205,38 @@ async function pollKraken() {
 async function pollJPY() {
   const j = await getJSON('https://api.binance.com/api/v3/ticker/bookTicker?symbols=' + encodeURIComponent('["BTCJPY","BTCUSDT"]'));
   const m = {}; j.forEach(x => { m[x.symbol] = (+x.bidPrice + +x.askPrice) / 2; });
-  if (m.BTCJPY && m.BTCUSDT) put('USDJPY', m.BTCJPY / m.BTCUSDT, 'binance', 'BTCJPY÷BTCUSDT ~2s');
+  if (m.BTCJPY && m.BTCUSDT) put('USDJPY', m.BTCJPY / m.BTCUSDT, 'binance', 'BTCJPY÷BTCUSDT ~1s');
 }
 // Binance USD-M futures: gold, QQQ/SPY index proxies, and stock perps (1 share = 1 lot)
-const FUT_TICK = { XAUUSD: 'XAUUSDT', NAS100: 'QQQUSDT', US30: 'SPYUSDT',
+const FUT_TICK = { XAUUSD: 'XAUUSDT', NAS100: 'QQQUSDT', US30: 'SPYUSDT', US500: 'SPYUSDT',
   NVDA: 'NVDAUSDT', AMD: 'AMDUSDT', AAPL: 'AAPLUSDT', AMZN: 'AMZNUSDT',
   MSFT: 'MSFTUSDT', TSLA: 'TSLAUSDT', GOOGL: 'GOOGLUSDT', META: 'METAUSDT' };
-const FUT_MULT = { NAS100: NAS_RATIO, US30: US30_RATIO };
+const FUT_MULT = { NAS100: NAS_RATIO, US30: US30_RATIO, US500: US500_RATIO };
 function futMult(sym) { return FUT_MULT[sym] || 1; }
-function futSrc(sym) { return (sym === 'NAS100' || sym === 'US30') ? 'proxy' : 'binance'; }
+function futSrc(sym) { return (sym === 'NAS100' || sym === 'US30' || sym === 'US500') ? 'proxy' : 'binance'; }
 function futLabel(sym) {
-  if (sym === 'XAUUSD') return 'Binance gold perp ~2s';
-  if (sym === 'NAS100') return 'QQQ proxy ~2s';
-  if (sym === 'US30') return 'SPY proxy ~2s';
-  return 'Binance ' + sym + ' perp ~2s';
+  if (sym === 'XAUUSD') return 'Binance gold perp ~1s';
+  if (sym === 'NAS100') return 'QQQ proxy ~1s';
+  if (sym === 'US30' || sym === 'US500') return 'SPY proxy ~1s';
+  return 'Binance ' + sym + ' perp ~1s';
 }
 function futCandleSrc(sym) {
   if (sym === 'XAUUSD') return 'Binance gold perp';
   if (sym === 'NAS100') return 'Binance QQQ proxy';
-  if (sym === 'US30') return 'Binance SPY proxy';
+  if (sym === 'US30' || sym === 'US500') return 'Binance SPY proxy';
   return 'Binance ' + sym + ' perp';
 }
-async function fbook(sym) { const j = await getJSON('https://fapi.binance.com/fapi/v1/ticker/bookTicker?symbol=' + sym); return (+j.bidPrice + +j.askPrice) / 2; }
 async function pollFut() {
-  const entries = Object.entries(FUT_TICK);
-  const rs = await Promise.allSettled(entries.map(([, tk]) => fbook(tk)));
-  entries.forEach(([sym], i) => {
-    if (rs[i].status === 'fulfilled') put(sym, rs[i].value * futMult(sym), futSrc(sym), futLabel(sym));
-  });
+  const j = await getJSON('https://fapi.binance.com/fapi/v1/ticker/bookTicker');
+  const m = {};
+  (Array.isArray(j) ? j : [j]).forEach(x => { m[x.symbol] = (+x.bidPrice + +x.askPrice) / 2; });
+  for (const [sym, tk] of Object.entries(FUT_TICK)) {
+    if (m[tk] > 0) put(sym, m[tk] * futMult(sym), futSrc(sym), futLabel(sym));
+  }
 }
 function applyFallbacks() {
-  if (!fresh('XAUUSD', 15) && kr.paxg) put('XAUUSD', kr.paxg, 'kraken', 'PAXG (Kraken) ~2s');
-  if (!fresh('USDJPY', 15) && kr.jpy) put('USDJPY', kr.jpy, 'kraken', 'XBT cross (Kraken) ~2s');
+  if (!fresh('XAUUSD', 15) && kr.paxg) put('XAUUSD', kr.paxg, 'kraken', 'PAXG (Kraken) ~1s');
+  if (!fresh('USDJPY', 15) && kr.jpy) put('USDJPY', kr.jpy, 'kraken', 'XBT cross (Kraken) ~1s');
 }
 async function seedHL() {
   for (const [sym, tk] of Object.entries(FUT_TICK)) {
@@ -269,7 +275,7 @@ let timers = [];
 function tickLoop(fn, ms) { let busy = false; const id = setInterval(async () => { if (document.hidden || busy) return; busy = true; try { await fn(); } catch (e) {} busy = false; }, ms); timers.push(id); (async () => { busy = true; try { await fn(); } catch (e) {} busy = false; })(); }
 function startFeeds() {
   openWS(); seedHL();
-  tickLoop(pollKraken, 2000); tickLoop(pollJPY, 2000); tickLoop(pollFut, 2000);
+  tickLoop(pollKraken, 1000); tickLoop(pollJPY, 1000); tickLoop(pollFut, 1000);
   tickLoop(async () => { applyFallbacks(); openWS(); }, 3000);
   tickLoop(pollCoinbaseRest, 5000);
 }
@@ -441,7 +447,7 @@ async function fetchCandlesNet(sym, tf) {
   return v;
 }
 async function candles(sym, tf) {
-  const key = sym + tf, hit = CC[key], ttl = (tf === 'M1' || tf === 'M5') ? 20000 : 60000;
+  const key = sym + tf, hit = CC[key], ttl = (tf === 'M1' || tf === 'M5') ? 10000 : 20000;
   if (hit && Date.now() - hit.t < ttl) return hit.v;
   const cached = cacheGet(sym, tf);
   const net = fetchCandlesNet(sym, tf).then(v => { if (candlesHook) try { candlesHook(v); } catch (e) {} return v; });
@@ -634,7 +640,7 @@ function testPut(sym, mid) {
 }
 const LT = { api, subscribe: f => subs.push(f), exportState, importState, config: CFG, onNotice: null, symbols: SYMS,
   onTick: f => { tickHook = f; }, onCandles: f => { candlesHook = f; }, setFocusSymbol,
-  marginAcct, notionalAcct, profitAcct, liqPrice, liqPriceFor, amountToLots, posLeverage, testPut };
+  marginAcct, notionalAcct, profitAcct, liqPrice, liqPriceFor, amountToLots, posLeverage, testPut, feedStat: FEED_STAT };
 window.LT = LT;
 startFeeds();
 setTimeout(catchUp, 2500);

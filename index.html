@@ -455,10 +455,16 @@ function fmt(x, d=2){
 const ccy = () => (S && S.account && S.account.currency) || 'CAD';
 const money = (x, d=2) => fmt(x, d) + ' ' + ccy();
 const signedMoney = (x, d=2) => (x>0?'+':'') + fmt(x, d);
-const SYMDESC = {EURUSD:'Euro vs US Dollar',GBPUSD:'Pound vs US Dollar',USDJPY:'US Dollar vs Japanese Yen',AUDUSD:'Australian Dollar vs US Dollar',USDCAD:'US Dollar vs Canadian Dollar',USDCHF:'US Dollar vs Swiss Franc',XAUUSD:'Gold vs US Dollar',BTCUSD:'Bitcoin vs US Dollar',ETHUSD:'Ethereum vs US Dollar',SOLUSD:'Solana vs US Dollar',XRPUSD:'XRP vs US Dollar',LTCUSD:'Litecoin vs US Dollar',ADAUSD:'Cardano vs US Dollar',DOGEUSD:'Dogecoin vs US Dollar',WIFUSD:'dogwifhat vs US Dollar',SHIBUSD:'Shiba Inu vs US Dollar',PEPEUSD:'Pepe vs US Dollar',BONKUSD:'Bonk vs US Dollar',FLOKIUSD:'FLOKI vs US Dollar',NAS100:'Nasdaq 100',US30:'Dow Jones',NVDA:'NVIDIA',AMD:'Advanced Micro Devices',AAPL:'Apple',AMZN:'Amazon',MSFT:'Microsoft',TSLA:'Tesla',GOOGL:'Alphabet',META:'Meta Platforms'};
+const SYMDESC = {EURUSD:'Euro vs US Dollar',GBPUSD:'Pound vs US Dollar',USDJPY:'US Dollar vs Japanese Yen',AUDUSD:'Australian Dollar vs US Dollar',USDCAD:'US Dollar vs Canadian Dollar',USDCHF:'US Dollar vs Swiss Franc',XAUUSD:'Gold vs US Dollar',BTCUSD:'Bitcoin vs US Dollar',ETHUSD:'Ethereum vs US Dollar',SOLUSD:'Solana vs US Dollar',XRPUSD:'XRP vs US Dollar',LTCUSD:'Litecoin vs US Dollar',ADAUSD:'Cardano vs US Dollar',DOGEUSD:'Dogecoin vs US Dollar',WIFUSD:'dogwifhat vs US Dollar',SHIBUSD:'Shiba Inu vs US Dollar',PEPEUSD:'Pepe vs US Dollar',BONKUSD:'Bonk vs US Dollar',FLOKIUSD:'FLOKI vs US Dollar',NAS100:'Nasdaq 100',US30:'Dow Jones',US500:'S&P 500',NVDA:'NVIDIA',AMD:'Advanced Micro Devices',AAPL:'Apple',AMZN:'Amazon',MSFT:'Microsoft',TSLA:'Tesla',GOOGL:'Alphabet',META:'Meta Platforms'};
 const symDesc = s => SYMDESC[s] || s;
-const tm = s => s ? new Date(String(s).replace(' ','T')).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : '';
-const dt = s => s ? new Date(s.replace(' ','T').replace(/\+00:00$/,'Z')).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+function fmt12(d, withSec){
+  return d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second: withSec ? '2-digit' : undefined, hour12:true});
+}
+function fmt12Date(d, withSec){
+  return d.toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit', second: withSec ? '2-digit' : undefined, hour12:true});
+}
+const tm = s => s ? fmt12(new Date(String(s).replace(' ','T')), true) : '';
+const dt = s => s ? fmt12Date(new Date(s.replace(' ','T').replace(/\+00:00$/,'Z'))) : '';
 function toast(m){
   const sheetOn = $('sheet') && $('sheet').classList.contains('on');
   const ban = $('obanner');
@@ -515,7 +521,7 @@ function renderLive(){
   const filter = (qFilter||'').trim().toUpperCase();
   const rows = S.symbols.filter(s => !filter || s.indexOf(filter) !== -1).map(s => quoteRow(s));
   $('quotes').innerHTML = rows.join('') || '<div class="note">No symbols match that search.</div>';
-  $('qnote').innerHTML = `Crypto: Coinbase live ticks · Forex: Kraken (~2 s, live stream on the open chart) · USDJPY: Binance BTCJPY÷BTCUSDT · Gold: Binance gold perp · NAS100 / US30: QQQ / SPY proxies · US stocks: Binance share perps. Bid/ask = real mid ± fixed spread. ${streamOk?'<span class=up>● live</span>':'<span class=dn>● waiting for prices</span>'} ${tm(S.quotes_time)}`;
+  $('qnote').innerHTML = `Crypto: Coinbase live ticks · Forex: Kraken (~1 s, live stream on the open chart) · USDJPY: Binance BTCJPY÷BTCUSDT · Gold: Binance gold perp · NAS100 / US30 / US500: QQQ / SPY proxies · US stocks: Binance share perps. Bid/ask = real mid ± fixed spread. ${streamOk?'<span class=up>● live</span>':'<span class=dn>● waiting for prices</span>'} ${tm(S.quotes_time)}`;
   renderTradeLive(); chartTick();
   if ($('sheet').classList.contains('on')) updOrderPx();
 }
@@ -758,9 +764,8 @@ function ensureChart(){
   const LD = (window.LightweightCharts && LightweightCharts.LineStyle) ? LightweightCharts.LineStyle.Dashed : 2;
   const tickFmt = t => {
     const d = new Date((typeof t==='number'?t:t.timestamp||t)*1000);
-    const mon = d.toLocaleString('en-GB',{month:'short'});
-    const hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0');
-    return d.getDate() + ' ' + mon + ' ' + hh + ':' + mm;
+    const mon = d.toLocaleString([], {month:'short'});
+    return d.getDate() + ' ' + mon + ' ' + fmt12(d);
   };
   const fontFam = '-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif';
   chart = LightweightCharts.createChart($('chart'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#555', fontFamily:fontFam, fontSize:10},
@@ -768,7 +773,7 @@ function ensureChart(){
     crosshair:{mode: LightweightCharts.CrosshairMode ? LightweightCharts.CrosshairMode.Magnet : 1},
     rightPriceScale:{borderColor:dark?'#333':'#ddd', scaleMargins:{top:0.08,bottom:0.08}, autoScale:true},
     timeScale:{borderColor:dark?'#333':'#ddd', visible:false, timeVisible:true, tickMarkFormatter:tickFmt},
-    localization:{timeFormatter:tickFmt, locale:'en-GB'}});
+    localization:{timeFormatter:tickFmt}});
   new ResizeObserver(() => {
     if (!chart) return;
     chart.applyOptions({width:$('chart').clientWidth, height:$('chart').clientHeight});
@@ -783,14 +788,14 @@ function ensureChart(){
     const q = (S && S.quotes[curSym]) || {};
     const d = q.digits ?? 5;
     el.style.display='block';
-    el.textContent = `${new Date(param.time*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}  O ${Number(v.open).toFixed(d)}  H ${Number(v.high).toFixed(d)}  L ${Number(v.low).toFixed(d)}  C ${Number(v.close).toFixed(d)}`;
+    el.textContent = `${fmt12Date(new Date(param.time*1000))}  O ${Number(v.open).toFixed(d)}  H ${Number(v.high).toFixed(d)}  L ${Number(v.low).toFixed(d)}  C ${Number(v.close).toFixed(d)}`;
   });
   if ($('macd') && !macdChart){
     macdChart = LightweightCharts.createChart($('macd'), {layout:{background:{color:dark?'#000':'#fff'},textColor:dark?'#ddd':'#555', fontFamily:fontFam, fontSize:10},
       grid:{vertLines:{color:dark?'#222':'#ececec',style:LS},horzLines:{color:dark?'#222':'#ececec',style:LS}},
       rightPriceScale:{borderColor:dark?'#333':'#ddd', scaleMargins:{top:0.12,bottom:0.08}, autoScale:true},
       timeScale:{borderColor:dark?'#333':'#ddd', timeVisible:true, secondsVisible:false, tickMarkFormatter:tickFmt},
-      localization:{timeFormatter:tickFmt, locale:'en-GB'}});
+      localization:{timeFormatter:tickFmt}});
     macdHist = macdChart.addHistogramSeries({priceLineVisible:false, lastValueVisible:false});
     macdLine = null;
     macdSig = macdChart.addLineSeries({color:'#D04834', lineWidth:1, lineStyle:LD, priceLineVisible:false, lastValueVisible:false});
@@ -861,7 +866,10 @@ function applyCandleData(r, snap){
   const d = (S && S.quotes[curSym]) ? S.quotes[curSym].digits : 5;
   if (snap) makeSeries();
   series.applyOptions({priceFormat:{type:'price', precision:d, minMove:Math.pow(10,-d)}});
+  let keepRange = null;
+  if (!snap) { try { keepRange = chart.timeScale().getVisibleLogicalRange(); } catch(e){} }
   series.setData(r.candles || []);
+  if (keepRange) { try { chart.timeScale().setVisibleLogicalRange(keepRange); } catch(e){} }
   lastBar = (r.candles && r.candles.length) ? {...r.candles[r.candles.length-1]} : null;
   overlayCandles = r.candles || [];
   (series._lines||[]).forEach(l => { try { series.removePriceLine(l); } catch(e){} }); series._lines = [];
@@ -1157,7 +1165,7 @@ async function loadChart(reset){
   if (LT.setFocusSymbol) LT.setFocusSymbol(curSym);
   const key = curSym+curTf;
   const snap = reset || key !== lastChartKey;
-  $('cnote').textContent = 'Loading ' + curSym + ' ' + curTf + '…';
+  if (snap) $('cnote').textContent = 'Loading ' + curSym + ' ' + curTf + '…';
   let r;
   try { r = await api(`/api/candles?sym=${curSym}&tf=${curTf}`); }
   catch(e) { $('cnote').textContent = 'Reconnecting… chart will reload'; setTimeout(() => { if (tab==='charts' && key===curSym+curTf) loadChart(reset); }, 3000); return; }
@@ -1524,7 +1532,7 @@ document.addEventListener('visibilitychange', () => {
   const hh = location.hash.slice(1); setTab(TITLES[hh] ? hh : 'quotes');
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
-setInterval(() => { if (tab==='charts' && !document.hidden) loadChart(false); }, 120000);
+setInterval(() => { if (tab==='charts' && !document.hidden) loadChart(false); }, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 (function hookLevSlider(){
   const el = $('olev');
