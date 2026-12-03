@@ -62,6 +62,59 @@ with sync_playwright() as p:
     assert 7000 <= q5['mid'] <= 8000, ('US500 mid not on S&P scale', q5)
     assert abs(q5['ask'] - q5['bid'] - 5.0) < 0.15, ('US500 spread should be ~5 points', q5)
 
+    # display-only CAD/USD price toggle
+    rate = pg.evaluate("()=>LT.usdCad()")
+    print('USDCAD rate', rate, 'default priceCcy', pg.evaluate("()=>priceCcy"))
+    assert 1.3 < rate < 1.6
+    assert pg.evaluate("()=>priceCcy") == 'CAD'
+    mid5 = q5['mid']
+    view5 = pg.evaluate("m=>pxView('US500', m)", mid5)
+    print('US500 USD', mid5, 'CAD', view5, 'expect', mid5*rate)
+    assert abs(view5 - mid5*rate) < 0.05
+    eu = st['quotes']['EURUSD']['mid']
+    assert abs(pg.evaluate("m=>pxView('EURUSD', m)", eu) - eu) < 1e-12, 'forex must stay native'
+    pg.evaluate("()=>setPriceCcy('USD')")
+    assert pg.evaluate("()=>priceCcy") == 'USD'
+    assert abs(pg.evaluate("m=>pxView('US500', m)", mid5) - mid5) < 1e-9
+    pg.evaluate("()=>setPriceCcy('CAD')")
+    assert pg.evaluate("()=>priceCcy") == 'CAD'
+    # SL/TP typed in CAD must round-trip to native USD in the engine
+    pg.evaluate("()=>{ setPriceCcy('CAD'); openOrder('US500','buy'); }")
+    pg.wait_for_timeout(400)
+    ticket = pg.evaluate("""()=>{
+      const s='US500', sl=parseFloat(document.getElementById('osl').value), tp=parseFloat(document.getElementById('otp').value);
+      return {sl, tp, slUsd:+pxNative(s,sl), tpUsd:+pxNative(s,tp), ask:S.quotes.US500.ask, k:pxRate(), digits:S.quotes.US500.digits, tag:(document.getElementById('odesc')||{}).textContent};
+    }""")
+    print('CAD TICKET', ticket)
+    assert 'CAD' in (ticket.get('tag') or '')
+    assert abs(ticket['sl'] - ticket['slUsd']*ticket['k']) < 0.2
+    r_cad = pg.evaluate("()=>sendOrder('buy')")
+    # sendOrder is async; evaluate waits. Then read state.
+    stc = pg.evaluate("()=>LT.api('/api/state')")
+    posc = [x for x in stc['positions'] if x['symbol']=='US500']
+    print('CAD ORDER positions', [(x['ticket'], x['open_price'], x['sl'], x['tp']) for x in posc])
+    assert posc, ('expected a US500 position', r_cad, stc.get('positions'))
+    pc = posc[-1]
+    dig = ticket['digits']
+    tol = max(0.2, 2 * 10**(-dig) * ticket['k'])
+    # engine stores USD; compare to the converted ticket values
+    assert abs(pc['sl'] - ticket['slUsd']) <= 10**(-dig) + 1e-6, (pc['sl'], ticket['slUsd'])
+    assert abs(pc['tp'] - ticket['tpUsd']) <= 10**(-dig) + 1e-6, (pc['tp'], ticket['tpUsd'])
+    # modify: type a new CAD SL/TP and ensure USD is stored
+    sl2c = ticket['slUsd'] * 0.998 * ticket['k']
+    tp2c = ticket['tpUsd'] * 1.002 * ticket['k']
+    pg.evaluate("([t,sl,tp])=>{ setPriceCcy('CAD'); openModify(t); document.getElementById('modsl').value=sl; document.getElementById('modtp').value=tp; return saveModify(); }", [pc['ticket'], f"{sl2c:.{dig}f}", f"{tp2c:.{dig}f}"])
+    pg.wait_for_timeout(400)
+    stm = pg.evaluate("()=>LT.api('/api/state')")
+    pm = next(x for x in stm['positions'] if x['ticket']==pc['ticket'])
+    exp_sl = pg.evaluate("([s,v])=>+pxNative(s,+v)", ['US500', float(f"{sl2c:.{dig}f}")])
+    exp_tp = pg.evaluate("([s,v])=>+pxNative(s,+v)", ['US500', float(f"{tp2c:.{dig}f}")])
+    print('CAD MODIFY stored', pm['sl'], pm['tp'], 'expect', exp_sl, exp_tp)
+    assert abs(pm['sl'] - exp_sl) <= 10**(-dig) + 1e-6
+    assert abs(pm['tp'] - exp_tp) <= 10**(-dig) + 1e-6
+    pg.evaluate("t=>LT.api('/api/close',{ticket:t})", pc['ticket'])
+    pg.evaluate("typeof closeSheet==='function'&&closeSheet()")
+
     # existing CAD backup with an open NAS100 short still imports
     prev = pg.evaluate("()=>LT.exportState()")
     easton = open('/workspace/larptrader-backups/backup-2026-12-02-2335.json').read()
@@ -71,7 +124,7 @@ with sync_playwright() as p:
     print('BACKUP IMPORT positions', [(x['ticket'], x['symbol'], x['side'], x['lots']) for x in pos_e], 'balance', st_e['metrics']['balance'], 'hist', len(st_e['history']), 'ccy', st_e['account']['currency'])
     assert st_e['account']['currency']=='CAD'
     assert abs(st_e['metrics']['balance'] - 13360.39) < 0.02
-    assert any(x['ticket']==10000006 and x['symbol']=='NAS100' and x['side']=='sell' and abs(x['lots']-10.01)<1e-9 for x in pos_e), pos_e
+    assert any(x['ticket']==10000006 and x['symbol']=='NAS100' and x['side']=='sell' and abs(x['lots']-10.01)<1e-9 and abs(x['open_price']-27583)<0.05 and abs(x['sl']-27723.4)<0.05 for x in pos_e), pos_e
     assert len(st_e['history'])==5
     pg.evaluate("s=>LT.importState(s)", prev)
 

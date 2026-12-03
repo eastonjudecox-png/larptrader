@@ -208,6 +208,11 @@ html.dark .oclick .ovol{background:#2c2c2e}
 .stepper button{width:36px;height:30px;border-radius:8px;border:.5px solid var(--line);background:var(--bg2);color:var(--blue);font-size:20px;line-height:1}
 .err{color:var(--red);font-size:13px;min-height:18px;margin:6px 0}
 .toggle{position:relative;width:51px;height:31px;background:#e9e9eb;border-radius:16px;transition:.2s;flex:none}
+.pxseg{display:flex;border:.5px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.pxseg button{border:0;background:var(--bg2);color:var(--gray);font-size:13px;font-weight:700;padding:6px 12px}
+.pxseg button.on{background:#1A73E8;color:#fff}
+.cctag{display:inline-block;margin-left:5px;padding:0 5px;border-radius:3px;background:#1A73E8;color:#fff;font-size:10px;font-weight:700;line-height:16px;vertical-align:middle;letter-spacing:.04em}
+#symtag .cctag{pointer-events:auto}
 .toggle::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:.2s}
 .toggle.on{background:#34c759}.toggle.on::after{left:22px}
 .note{color:var(--gray);font-size:12px;padding:10px 16px}
@@ -457,6 +462,73 @@ const money = (x, d=2) => fmt(x, d) + ' ' + ccy();
 const signedMoney = (x, d=2) => (x>0?'+':'') + fmt(x, d);
 const SYMDESC = {EURUSD:'Euro vs US Dollar',GBPUSD:'Pound vs US Dollar',USDJPY:'US Dollar vs Japanese Yen',AUDUSD:'Australian Dollar vs US Dollar',USDCAD:'US Dollar vs Canadian Dollar',USDCHF:'US Dollar vs Swiss Franc',XAUUSD:'Gold vs US Dollar',BTCUSD:'Bitcoin vs US Dollar',ETHUSD:'Ethereum vs US Dollar',SOLUSD:'Solana vs US Dollar',XRPUSD:'XRP vs US Dollar',LTCUSD:'Litecoin vs US Dollar',ADAUSD:'Cardano vs US Dollar',DOGEUSD:'Dogecoin vs US Dollar',WIFUSD:'dogwifhat vs US Dollar',SHIBUSD:'Shiba Inu vs US Dollar',PEPEUSD:'Pepe vs US Dollar',BONKUSD:'Bonk vs US Dollar',FLOKIUSD:'FLOKI vs US Dollar',NAS100:'Nasdaq 100',US30:'Dow Jones',US500:'S&P 500',NVDA:'NVIDIA',AMD:'Advanced Micro Devices',AAPL:'Apple',AMZN:'Amazon',MSFT:'Microsoft',TSLA:'Tesla',GOOGL:'Alphabet',META:'Meta Platforms'};
 const symDesc = s => SYMDESC[s] || s;
+const PXCCY_KEY = 'larptrader.priceccy.v1';
+let priceCcy = 'CAD';
+try { const v = localStorage.getItem(PXCCY_KEY); if (v === 'USD' || v === 'CAD') priceCcy = v; } catch(e){}
+function savePriceCcy(){ try { localStorage.setItem(PXCCY_KEY, priceCcy); } catch(e){} }
+function fxKind(s){
+  const sp = (LT && LT.config && LT.config.symbols && LT.config.symbols[s]) || {};
+  return sp.kind === 'fx';
+}
+function pxConverts(s){ return priceCcy === 'CAD' && s && !fxKind(s); }
+function pxRate(){
+  try { if (LT && LT.usdCad) { const r = +LT.usdCad(); if (r > 0) return r; } } catch(e){}
+  const q = S && S.quotes && S.quotes.USDCAD;
+  if (q && q.mid > 0) return q.mid;
+  return 1.4238;
+}
+function pxView(s, usd){
+  if (usd == null || !isFinite(+usd)) return usd;
+  return pxConverts(s) ? (+usd * pxRate()) : +usd;
+}
+function pxNative(s, shown){
+  if (shown == null || shown === '' || !isFinite(+shown)) return shown;
+  return pxConverts(s) ? (+shown / pxRate()) : +shown;
+}
+function pxDigits(s){ return ((S && S.quotes && S.quotes[s]) || {}).digits ?? 5; }
+function fmtPx(s, usd){
+  const v = pxView(s, usd), d = pxDigits(s);
+  return (v == null || !isFinite(v)) ? '—' : Number(v).toFixed(d);
+}
+function ccyTag(s){ return pxConverts(s) ? '<span class="cctag">CAD</span>' : ''; }
+let rawChartCandles = [], lastCdlSrc = '';
+function viewCandles(sym, bars){
+  if (!bars || !bars.length) return bars || [];
+  if (!pxConverts(sym)) return bars.map(c => ({...c}));
+  const k = pxRate();
+  return bars.map(c => ({time:c.time, open:c.open*k, high:c.high*k, low:c.low*k, close:c.close*k}));
+}
+function retargetField(id, sym, fromCcy, toCcy){
+  const el = $(id); if (!el || fxKind(sym) || fromCcy === toCcy) return;
+  const v = parseFloat(el.value); if (!isFinite(v)) return;
+  const k = pxRate(), d = pxDigits(sym);
+  const next = (fromCcy === 'USD' && toCcy === 'CAD') ? v * k : ((fromCcy === 'CAD' && toCcy === 'USD') ? v / k : v);
+  el.value = Number(next).toFixed(d);
+}
+function setPriceCcy(ccy){
+  if (ccy !== 'CAD' && ccy !== 'USD') return;
+  const prev = priceCcy;
+  if (prev !== ccy) {
+    const sheetSym = ($('osym') && $('sheet') && $('sheet').classList.contains('on')) ? $('osym').value : null;
+    if (sheetSym) { retargetField('osl', sheetSym, prev, ccy); retargetField('otp', sheetSym, prev, ccy); }
+    if (modTicket && S && $('modsheet') && $('modsheet').classList.contains('on')) {
+      const p = (S.positions||[]).find(x => x.ticket === modTicket);
+      if (p) { retargetField('modsl', p.symbol, prev, ccy); retargetField('modtp', p.symbol, prev, ccy); }
+    }
+    priceCcy = ccy;
+    savePriceCcy();
+  }
+  render();
+  if (tab === 'charts' && rawChartCandles && rawChartCandles.length) {
+    applyCandleData({candles: rawChartCandles, src: lastCdlSrc, cached: false}, true);
+  }
+}
+function togglePriceCcy(ev){
+  if (ev) ev.stopPropagation();
+  setPriceCcy(priceCcy === 'CAD' ? 'USD' : 'CAD');
+}
+window.pxView = pxView; window.pxNative = pxNative; window.pxRate = pxRate; window.setPriceCcy = setPriceCcy;
+Object.defineProperty(window, 'priceCcy', { get: () => priceCcy });
 function fmt12(d, withSec){
   return d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second: withSec ? '2-digit' : undefined, hour12:true});
 }
@@ -537,18 +609,18 @@ function quoteRow(s){
   const q = Q[s] || {}; if (q.bid == null) return `<div class="row q"><div class="sym"><b>${s}</b><small>${q.status||'loading…'}</small></div></div>`;
   const bc = (q.bidDir < 0) ? 'dn' : 'up', ac = (q.askDir < 0) ? 'dn' : 'up';
   const simple = prefs.quotes === 'simple';
-  const lo = (q.low != null) ? q.low.toFixed(q.digits) : '—', hi = (q.high != null) ? q.high.toFixed(q.digits) : '—';
+  const lo = (q.low != null) ? Number(pxView(s, q.low)).toFixed(q.digits) : '—', hi = (q.high != null) ? Number(pxView(s, q.high)).toFixed(q.digits) : '—';
   return `<div class="swipe" data-sym="${s}"><div class="sa"><button type="button" class="tr" onclick="event.stopPropagation();openOrder('${s}',null)">Trade</button><button type="button" class="ch" onclick="event.stopPropagation();curSym='${s}';setTab('charts')">Chart</button></div>
     <div class="row q front ${simple?'simple':''} ${q.digits >= 8 ? 'long' : ''}" onclick="openQuoteMenu('${s}')">
-    <div class="sym"><b>${s}</b>${simple?'':`<small>${tm(q.time)} <svg class="sprico" viewBox="0 0 8 10"><path d="M2 1v8M6 1v8"/></svg>${q.spread}${q.status!=='live'?' · <span class="dn">closed</span>':''}</small>`}</div>
-    <div class="px"><div class="big ${bc}">${pipette(q.bid,q.digits)}</div>${simple?'':`<small>L: ${lo}</small>`}</div>
-    <div class="px"><div class="big ${ac}">${pipette(q.ask,q.digits)}</div>${simple?'':`<small>H: ${hi}</small>`}</div></div></div>`;
+    <div class="sym"><b>${s}${ccyTag(s)}</b>${simple?'':`<small>${tm(q.time)} <svg class="sprico" viewBox="0 0 8 10"><path d="M2 1v8M6 1v8"/></svg>${q.spread}${q.status!=='live'?' · <span class="dn">closed</span>':''}</small>`}</div>
+    <div class="px"><div class="big ${bc}">${pipette(pxView(s,q.bid),q.digits)}</div>${simple?'':`<small>L: ${lo}</small>`}</div>
+    <div class="px"><div class="big ${ac}">${pipette(pxView(s,q.ask),q.digits)}</div>${simple?'':`<small>H: ${hi}</small>`}</div></div></div>`;
 }
 function plClass(x){ return x < 0 ? 'dn' : (x > 0 ? 'up' : ''); }
 function renderTradeLive(){
   const Q = S.quotes;
   const cq = Q[curSym] || {};
-  if (cq.bid != null){ $('cbid').innerHTML = pipette(cq.bid, cq.digits); $('cask').innerHTML = pipette(cq.ask, cq.digits); if ($('cspr')) $('cspr').textContent = cq.spread; }
+  if (cq.bid != null){ $('cbid').innerHTML = pipette(pxView(curSym,cq.bid), cq.digits); $('cask').innerHTML = pipette(pxView(curSym,cq.ask), cq.digits); if ($('cspr')) $('cspr').textContent = cq.spread; }
   const m = S.metrics, fl = m.floating || 0;
   const num = $('pnlnum');
   num.textContent = fmt(fl) + ' ' + ccy();
@@ -572,11 +644,11 @@ function renderTradeLive(){
     return `<div class="pos ${openTicket===p.ticket?'open':''}" onclick="openTicket=(openTicket===${p.ticket}?null:${p.ticket});render()">
       <div class="body">
         <div class="t"><b>${p.symbol}</b><span class="side ${p.side==='buy'?'up':'dn'}">${p.side} ${lots}</span></div>
-        <div class="s">${p.open_price.toFixed(d)} → ${cur.toFixed(d)}</div>
+        <div class="s">${fmtPx(p.symbol,p.open_price)} → ${fmtPx(p.symbol,cur)}${pxConverts(p.symbol)?' CAD':''}</div>
       </div>
       <span class="pl ${plClass(p.profit)}">${fmt(p.profit)}</span>
       <div class="acts">
-        <div class="s" style="margin:6px 0">S/L ${p.sl.toFixed(d)}  T/P ${p.tp.toFixed(d)}  ${levTxt(p.leverage)}  Liq ${p.liq_price!=null?Number(p.liq_price).toFixed(d):'—'}  #${p.ticket}</div>
+        <div class="s" style="margin:6px 0">S/L ${fmtPx(p.symbol,p.sl)}  T/P ${fmtPx(p.symbol,p.tp)}  ${levTxt(p.leverage)}  Liq ${p.liq_price!=null?fmtPx(p.symbol,p.liq_price):'—'}  #${p.ticket}</div>
         <button class="btn red wide" onclick="event.stopPropagation();closePos(${p.ticket})">Close position at market</button>
         <button class="btn gray wide" onclick="event.stopPropagation();openModify(${p.ticket})">Modify position</button>
         <button class="btn gray wide" onclick="event.stopPropagation();curSym='${p.symbol}';setTab('charts')">Chart</button>
@@ -615,26 +687,26 @@ function renderFull(){
     list.forEach(x => {
       const d = (Q[x.symbol]||{}).digits ?? 5;
       rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="muted">Filled</span></div>
-        <div class="s"><span>${x.open_price.toFixed(d)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
+        <div class="s"><span>${fmtPx(x.symbol,x.open_price)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
       rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="muted">Filled</span></div>
-        <div class="s"><span>${x.close_price.toFixed(d)} · ${x.exit||''}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
+        <div class="s"><span>${fmtPx(x.symbol,x.close_price)} · ${x.exit||''}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
     });
     $('deals').innerHTML = rows.join('');
   } else if (histTab === 'deals') {
     list.forEach(x => {
       const d = (Q[x.symbol]||{}).digits ?? 5;
       rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">in ${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl">0.00</span></div>
-        <div class="s"><span>${x.open_price.toFixed(d)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
+        <div class="s"><span>${fmtPx(x.symbol,x.open_price)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
       const sl = /SL/i.test(x.exit||''), tp = /TP/i.test(x.exit||'');
       rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">out ${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="pl ${plClass(x.profit)}">${money(x.profit)}</span></div>
-        <div class="s"><span>${x.close_price.toFixed(d)}${sl?' · SL':tp?' · TP':''}${x.exit==='Liquidated'?' · Liquidated':''} · ${levTxt(x.leverage)}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
+        <div class="s"><span>${fmtPx(x.symbol,x.close_price)}${sl?' · SL':tp?' · TP':''}${x.exit==='Liquidated'?' · Liquidated':''} · ${levTxt(x.leverage)}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
     });
     $('deals').innerHTML = rows.join('');
   } else {
     $('deals').innerHTML = list.map(x => {
       const d = (Q[x.symbol]||{}).digits ?? 5;
       return `<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl ${plClass(x.profit)}">${money(x.profit)}</span></div>
-        <div class="s"><span>${x.open_price.toFixed(d)} → ${x.close_price.toFixed(d)}</span><span>${levTxt(x.leverage)}${x.exit?' · '+x.exit:''}${x.mode==='manual' && x.exit!=='manual'?' · manual':''}</span></div>
+        <div class="s"><span>${fmtPx(x.symbol,x.open_price)} → ${fmtPx(x.symbol,x.close_price)}</span><span>${levTxt(x.leverage)}${x.exit?' · '+x.exit:''}${x.mode==='manual' && x.exit!=='manual'?' · manual':''}</span></div>
         <div class="s"><span>#${x.ticket}</span><span>${dt(x.close_time)}</span></div></div>`;
     }).join('');
   }
@@ -661,6 +733,13 @@ function renderFull(){
     <div class="sec">Interface</div>
     <div class="kv" style="align-items:center"><span>Dark mode</span><div class="toggle ${prefs.theme==='dark'?'on':''}" onclick="toggleTheme()"></div></div>
     <div class="kv" style="align-items:center"><span>Quotes: Advanced</span><div class="toggle ${prefs.quotes==='advanced'?'on':''}" onclick="toggleQView()"></div></div>
+    <div class="kv" style="align-items:center"><span>Price currency</span>
+      <div class="pxseg" id="pxseg">
+        <button type="button" class="${priceCcy==='CAD'?'on':''}" onclick="setPriceCcy('CAD')">CAD</button>
+        <button type="button" class="${priceCcy==='USD'?'on':''}" onclick="setPriceCcy('USD')">USD</button>
+      </div>
+    </div>
+    <div class="note">Gold, crypto, stocks and indexes (US30, NAS100, US500) can show USD or CAD (USD × the live USD/CAD rate, now ${pxRate().toFixed(4)}). Forex pairs stay native. Your account and profit are always CAD.</div>
     <div class="sec">Security</div>
     <div class="kv" style="align-items:center"><span>Passcode lock</span><div class="toggle ${locked?'on':''}" onclick="togglePassUI()"></div></div>
     <div class="note">Optional. The passcode is stored as a hash on this phone only. If you forget it, you'll have to clear the site data, which also erases your account unless you have a backup.</div>
@@ -738,7 +817,9 @@ function toggleTfMenu(){
 }
 function updateSymTag(){
   const el = $('symtag'); if (!el) return;
-  el.innerHTML = `<b>${curSym} ▾</b> ${curTf}<small>${symDesc(curSym)}</small>`;
+  const tag = pxConverts(curSym) ? 'CAD' : ((!fxKind(curSym) && priceCcy==='USD') ? 'USD' : '');
+  const rateNote = pxConverts(curSym) ? (' · × USD/CAD ' + pxRate().toFixed(4)) : '';
+  el.innerHTML = `<b>${curSym} ▾</b> ${curTf}${tag?` <span class="cctag" onclick="togglePriceCcy(event)">${tag}</span>`:''}<small>${symDesc(curSym)}${rateNote}</small>`;
 }
 function stepChartLots(d){
   chartLots = Math.max(0.01, Math.round((chartLots + d)*100)/100);
@@ -837,9 +918,9 @@ function levelPrices(){
   const out = [];
   if (!S) return out;
   (S.positions||[]).filter(p => p.symbol === curSym).forEach(p => {
-    if (p.open_price != null) out.push(+p.open_price);
-    if (p.sl != null && isFinite(+p.sl)) out.push(+p.sl);
-    if (p.tp != null && isFinite(+p.tp)) out.push(+p.tp);
+    if (p.open_price != null) out.push(+pxView(curSym, p.open_price));
+    if (p.sl != null && isFinite(+p.sl)) out.push(+pxView(curSym, p.sl));
+    if (p.tp != null && isFinite(+p.tp)) out.push(+pxView(curSym, p.tp));
   });
   return out.filter(v => isFinite(v) && v > 0);
 }
@@ -866,20 +947,23 @@ function applyCandleData(r, snap){
   const d = (S && S.quotes[curSym]) ? S.quotes[curSym].digits : 5;
   if (snap) makeSeries();
   series.applyOptions({priceFormat:{type:'price', precision:d, minMove:Math.pow(10,-d)}});
+  rawChartCandles = r.candles || [];
+  lastCdlSrc = r.src || lastCdlSrc || '';
+  const viewed = viewCandles(curSym, rawChartCandles);
   let keepRange = null;
   if (!snap) { try { keepRange = chart.timeScale().getVisibleLogicalRange(); } catch(e){} }
-  series.setData(r.candles || []);
+  series.setData(viewed);
   if (keepRange) { try { chart.timeScale().setVisibleLogicalRange(keepRange); } catch(e){} }
-  lastBar = (r.candles && r.candles.length) ? {...r.candles[r.candles.length-1]} : null;
-  overlayCandles = r.candles || [];
+  lastBar = viewed.length ? {...viewed[viewed.length-1]} : null;
+  overlayCandles = viewed;
   (series._lines||[]).forEach(l => { try { series.removePriceLine(l); } catch(e){} }); series._lines = [];
   try { series.setMarkers([]); } catch(e){}
-  updateMacd(r.candles || []);
-  if (snap) snapToPrice(r.candles);
+  updateMacd(viewed);
+  if (snap) snapToPrice(viewed);
   scheduleOverlay();
   lastChartKey = curSym+curTf;
   const tag = r.cached ? 'cached · updating…' : `${(r.candles||[]).length} · ${r.src||''}`;
-  $('cnote').textContent = r.error ? r.error : `${curSym} ${curTf} · ${tag}`;
+  $('cnote').textContent = r.error ? r.error : `${curSym} ${curTf} · ${tag}${pxConverts(curSym)?' · CAD @ '+pxRate().toFixed(4):''}`;
   updateBALines();
   updateOhlc();
   chartTick();
@@ -1026,11 +1110,11 @@ function drawOverlay(){
   if (S) (S.positions||[]).filter(p => p.symbol === curSym && p.open_price != null).forEach(p => {
     const lots = (p.lots % 1 === 0) ? String(p.lots.toFixed(0)) : p.lots.toFixed(2);
     const col = p.side === 'buy' ? OV.buy : OV.sell;
-    addLine(p.open_price, col, (p.side === 'buy' ? 'BUY ' : 'SELL ') + lots, 'outline');
-    if (p.sl != null && isFinite(+p.sl)) addLine(+p.sl, OV.sl, 'SL', 'outline');
-    if (p.tp != null && isFinite(+p.tp)) addLine(+p.tp, OV.tp, 'TP', 'outline');
+    addLine(pxView(curSym, p.open_price), col, (p.side === 'buy' ? 'BUY ' : 'SELL ') + lots, 'outline');
+    if (p.sl != null && isFinite(+p.sl)) addLine(pxView(curSym, +p.sl), OV.sl, 'SL', 'outline');
+    if (p.tp != null && isFinite(+p.tp)) addLine(pxView(curSym, +p.tp), OV.tp, 'TP', 'outline');
   });
-  const lastPx = (lastBar && lastBar.close) || q.mid || q.bid;
+  const lastPx = (lastBar && lastBar.close) || pxView(curSym, q.mid || q.bid);
   if (lastPx > 0) addLine(lastPx, OV.teal, null, 'fill');
   window._ovLines = lines.map(L => ({price: L.price, title: L.title || '', color: L.color, y: L.y}));
 
@@ -1081,7 +1165,7 @@ function drawOverlay(){
     const buy = side === 'buy';
     let y;
     if (open){
-      y = bar ? p2y(buy ? bar.low : bar.high) : p2y((S.positions||[]).concat(S.history||[]).find(p=>isoToTime(p.open_time)===t0)?.open_price);
+      y = bar ? p2y(buy ? bar.low : bar.high) : p2y(pxView(curSym, (S.positions||[]).concat(S.history||[]).find(p=>isoToTime(p.open_time)===t0)?.open_price));
       if (y == null) return;
       y = buy ? y + 6 : y - 6;
       arrows.push({x, y, up: buy, color: buy ? OV.buy : OV.sell});
@@ -1197,7 +1281,7 @@ function flushChartTick(){
   rafTick = 0;
   if (document.hidden || tab !== 'charts' || !pendingTick || !series || !lastBar) return;
   const q = pendingTick; pendingTick = null;
-  const sec = TFSEC[curTf], t = Math.floor(q.ts), px = q.mid;
+  const sec = TFSEC[curTf], t = Math.floor(q.ts), px = pxView(curSym, q.mid);
   if (!(px > 0) || t < lastBar.time) return;
   if (t >= lastBar.time + sec) {
     if (easeRaf) { cancelAnimationFrame(easeRaf); easeRaf = 0; }
@@ -1224,7 +1308,7 @@ function startEase(px){
 function applyLiveBar(px){
   lastBar = {...lastBar, high:Math.max(lastBar.high, px), low:Math.min(lastBar.low, px), close:px};
   series.update(lastBar); updateBALines(); updateOhlc(); scheduleOverlay();
-  if (!xhair) $('cnote').innerHTML = `${curSym} ${curTf} · last ${px.toFixed(((S.quotes[curSym])||{}).digits||5)} · ${RATE(S.quotes[curSym]||{})} ${streamOk?'<span class=up>●</span>':''}`;
+  if (!xhair) $('cnote').innerHTML = `${curSym} ${curTf} · last ${px.toFixed(((S.quotes[curSym])||{}).digits||5)}${pxConverts(curSym)?' CAD @ '+pxRate().toFixed(4):''} · ${RATE(S.quotes[curSym]||{})} ${streamOk?'<span class=up>●</span>':''}`;
 }
 if (LT.onTick) LT.onTick((sym, q) => {
   if (document.hidden || tab !== 'charts' || sym !== curSym) return;
@@ -1272,18 +1356,18 @@ let oside = 'buy';
 function fillOrder(side){
   if (side) oside = side;
   const s = $('osym').value, q = S.quotes[s]; if (!q || q.bid == null) { $('oerr').textContent='No quote for '+s; return; }
-  const p = oside==='buy' ? q.ask : q.bid, k = oside==='buy' ? 1 : -1;
+  const p = pxView(s, oside==='buy' ? q.ask : q.bid), k = oside==='buy' ? 1 : -1;
   $('osl').value = (p*(1-0.005*k)).toFixed(q.digits); $('otp').value = (p*(1+0.01*k)).toFixed(q.digits);
   if ($('oinfo')) $('oinfo').textContent = `SL/TP prefilled for a ${oside.toUpperCase()}`;
   $('otitle').innerHTML = s + ' <span class="chv">▾</span>';
-  if ($('odesc')) $('odesc').textContent = symDesc(s);
+  if ($('odesc')) $('odesc').textContent = symDesc(s) + (pxConverts(s) ? ' · prices in CAD' : '');
   updOrderPx();
 }
 function updOrderPx(){
   const s = $('osym').value, q = S && S.quotes[s]; if (!q || q.bid==null) return;
-  $('obid').innerHTML = pipette(q.bid, q.digits);
-  $('oask').innerHTML = pipette(q.ask, q.digits);
-  if ($('omargin')) $('omargin').textContent = q.status==='live' ? `spread ${q.spread}` : 'market closed';
+  $('obid').innerHTML = pipette(pxView(s,q.bid), q.digits);
+  $('oask').innerHTML = pipette(pxView(s,q.ask), q.digits);
+  if ($('omargin')) $('omargin').textContent = (q.status==='live' ? `spread ${q.spread}` : 'market closed') + (pxConverts(s) ? ' · CAD' : '');
   const spec = LT.config && LT.config.symbols[s];
   const lots = ticketLots(), lev = selectedLev();
   const entry = oside==='buy' ? q.ask : q.bid;
@@ -1291,17 +1375,17 @@ function updOrderPx(){
     const mgn = LT.marginAcct(spec, lots, q.mid, lev);
     if ($('omarginlive')) $('omarginlive').textContent = fmt(mgn) + ' ' + ccy();
     const liq = LT.liqPrice(spec, oside, lots, entry, lev, q.mid);
-    if ($('oliq')) $('oliq').textContent = (liq != null) ? Number(liq).toFixed(q.digits) : '—';
+    if ($('oliq')) $('oliq').textContent = (liq != null) ? fmtPx(s, liq) : '—';
     const res = $('olotresult');
     if (res) {
       res.hidden = lotMode !== 'amount';
       if (lotMode === 'amount') res.textContent = '≈ ' + lotsTxt(lots) + ' lots';
     }
-    const sl = parseFloat($('osl').value);
+    const slN = pxNative(s, parseFloat($('osl').value));
     let warn = '';
-    if (liq != null && isFinite(sl)) {
-      if (oside==='buy' && sl < liq) warn = 'Stop loss is beyond the estimated liquidation price (' + Number(liq).toFixed(q.digits) + '). The position would be liquidated first.';
-      if (oside==='sell' && sl > liq) warn = 'Stop loss is beyond the estimated liquidation price (' + Number(liq).toFixed(q.digits) + '). The position would be liquidated first.';
+    if (liq != null && isFinite(slN)) {
+      if (oside==='buy' && slN < liq) warn = 'Stop loss is beyond the estimated liquidation price (' + fmtPx(s, liq) + '). The position would be liquidated first.';
+      if (oside==='sell' && slN > liq) warn = 'Stop loss is beyond the estimated liquidation price (' + fmtPx(s, liq) + '). The position would be liquidated first.';
     }
     const w = $('owarn');
     if (w) { w.textContent = warn; w.classList.toggle('on', !!warn); }
@@ -1393,13 +1477,14 @@ async function sendOrder(side){
   oside = side;
   if (lotMode === 'amount') syncLotsFromAmt();
   const lev = selectedLev();
-  const body = {symbol:$('osym').value, side, lots:ticketLots(), sl:$('osl').value, tp:$('otp').value, leverage:lev};
+  const sym = $('osym').value;
+  const body = {symbol:sym, side, lots:ticketLots(), sl:pxNative(sym, $('osl').value), tp:pxNative(sym, $('otp').value), leverage:lev};
   let r;
   try { r = await api('/api/order', body); }
   catch(e) { $('oerr').textContent = 'Connection hiccup: the order was NOT confirmed. Check Trade → Positions before trying again.'; refresh(); return; }
   if (!r.ok) { $('oerr').textContent = r.error; return; }
   const p = r.position, d = ((S.quotes[p.symbol])||{}).digits ?? 5;
-  toast(`Opened #${p.ticket} ${p.side} ${lotsTxt(p.lots)} at ${Number(p.open_price).toFixed(d)}`);
+  toast(`Opened #${p.ticket} ${p.side} ${lotsTxt(p.lots)} at ${fmtPx(p.symbol, p.open_price)}${pxConverts(p.symbol)?' CAD':''}`);
   refresh();
   if (tab==='charts') { fitLevelPrices(overlayCandles); scheduleOverlay(); }
 }
@@ -1409,7 +1494,7 @@ async function closePos(t){
   try { r = await api('/api/close', {ticket:t}); } catch(e) { toast('Connection hiccup: close not confirmed. Check the position and try again.'); refresh(); return; }
   if (r.ok && r.deal){
     const d = r.deal, dig = ((S.quotes[d.symbol])||{}).digits ?? 5;
-    toast(`Close #${d.ticket} ${d.side} ${lotsTxt(d.lots)} at ${Number(d.close_price).toFixed(dig)} with Profit ${fmt(d.profit)}`);
+    toast(`Close #${d.ticket} ${d.side} ${lotsTxt(d.lots)} at ${fmtPx(d.symbol, d.close_price)}${pxConverts(d.symbol)?' CAD':''} with Profit ${fmt(d.profit)}`);
   } else toast(r.error || 'Close failed');
   openTicket = null; refresh();
 }
@@ -1418,9 +1503,9 @@ function openModify(ticket){
   const p = S.positions.find(x => x.ticket===ticket); if (!p) return;
   const d = ((S.quotes[p.symbol])||{}).digits ?? 5;
   modTicket = ticket;
-  $('modmeta').textContent = `#${p.ticket}  ${p.symbol}  ${p.side} ${p.lots.toFixed(2)}`;
-  $('modsl').value = Number(p.sl).toFixed(d);
-  $('modtp').value = Number(p.tp).toFixed(d);
+  $('modmeta').textContent = `#${p.ticket}  ${p.symbol}  ${p.side} ${p.lots.toFixed(2)}` + (pxConverts(p.symbol)?' · CAD':'');
+  $('modsl').value = fmtPx(p.symbol, p.sl);
+  $('modtp').value = fmtPx(p.symbol, p.tp);
   $('moderr').textContent = '';
   $('modsheet').classList.add('on'); $('modbg').classList.add('on');
 }
@@ -1428,7 +1513,11 @@ function closeModify(){ $('modsheet').classList.remove('on'); $('modbg').classLi
 async function saveModify(){
   if (!modTicket) return;
   let r;
-  try { r = await api('/api/modify', {ticket:modTicket, sl:$('modsl').value, tp:$('modtp').value}); }
+  try {
+    const mp = (S.positions||[]).find(x => x.ticket===modTicket);
+    const msym = mp ? mp.symbol : '';
+    r = await api('/api/modify', {ticket:modTicket, sl:pxNative(msym, $('modsl').value), tp:pxNative(msym, $('modtp').value)});
+  }
   catch(e) { $('moderr').textContent = 'Connection hiccup: not saved.'; return; }
   if (!r.ok) { $('moderr').textContent = r.error; return; }
   closeModify(); toast('Stop Loss and Take Profit updated'); refresh(); if (tab==='charts') { loadChart(false); requestAnimationFrame(() => { fitLevelPrices(overlayCandles); scheduleOverlay(); }); }

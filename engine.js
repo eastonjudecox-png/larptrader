@@ -640,7 +640,7 @@ function testPut(sym, mid) {
 }
 const LT = { api, subscribe: f => subs.push(f), exportState, importState, config: CFG, onNotice: null, symbols: SYMS,
   onTick: f => { tickHook = f; }, onCandles: f => { candlesHook = f; }, setFocusSymbol,
-  marginAcct, notionalAcct, profitAcct, liqPrice, liqPriceFor, amountToLots, posLeverage, testPut, feedStat: FEED_STAT };
+  marginAcct, notionalAcct, profitAcct, liqPrice, liqPriceFor, amountToLots, posLeverage, testPut, feedStat: FEED_STAT, usdCad };
 window.LT = LT;
 startFeeds();
 setTimeout(catchUp, 2500);
