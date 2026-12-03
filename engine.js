@@ -246,7 +246,7 @@ async function seedHL() {
     }).catch(() => {});
   }
   // USDJPY has no 24h stats endpoint: derive the day range from the last 24 hourly bars of the BTCJPY/BTCUSDT cross
-  jpyCandles('H1').then(b => { const l = b.slice(-24); if (l.length) { const q = Q.USDJPY; q.low = Math.min(...l.map(x => x.low)); q.high = Math.max(...l.map(x => x.high)); q._seeded = true; if (l[0].open > 0) setOpen('USDJPY', l[0].open); } }).catch(() => {});
+  fetchBarsFinal('USDJPY', 'H1').then(r => { const b = r.bars, l = b.slice(-24); if (l.length) { const q = Q.USDJPY; q.low = Math.min(...l.map(x => x.low)); q.high = Math.max(...l.map(x => x.high)); q._seeded = true; if (l[0].open > 0) setOpen('USDJPY', l[0].open); } }).catch(() => {});
 }
 // Coinbase Exchange WebSocket (live ticks) with REST fallback
 let ws = null, wsAlive = 0; const bootT = Date.now();
@@ -358,44 +358,95 @@ function aggBy(bars, keyfn){
 }
 const aggWeek = bars => aggBy(bars, mondayUTC);
 const aggMonth = bars => aggBy(bars, monthUTC);
-async function cbCandles(id, tf) {
-  const g = { M1: 60, M5: 300, M15: 900, M30: 900, H1: 3600, H4: 3600, D1: 86400, W1: 86400, MN: 86400 }[tf];
-  const j = await getJSON('https://api.exchange.coinbase.com/products/' + id + '/candles?granularity=' + g, 10000);
-  let bars = j.map(a => ({ time: a[0], low: a[1], high: a[2], open: a[3], close: a[4] })).sort((a, b) => a.time - b.time);
-  if (tf === 'M30') bars = agg(bars, 1800); if (tf === 'H4') bars = agg(bars, 14400);
-  if (tf === 'W1') bars = aggWeek(bars); if (tf === 'MN') bars = aggMonth(bars);
-  return bars;
+// Candle history. Each source returns RAW bars (+ a post() that turns them into the final timeframe), newest page first, then
+// older pages are paged in the background up to WANT[tf] bars. Hard caps that can't be paged are per-source (see SRC_NOTE).
+const WANT = { M1: 1500, M5: 2000, M15: 3000, M30: 1500, H1: 3000, H4: 1000, D1: 4500, W1: 700, MN: 150 };
+const CB_GRAN = { M1: 60, M5: 300, M15: 900, M30: 900, H1: 3600, H4: 3600, D1: 86400, W1: 86400, MN: 86400 };
+const CB_RATIO = { M30: 2, H4: 4, W1: 7, MN: 30 };
+const cbPost = (tf, bars) => tf === 'M30' ? agg(bars, 1800) : tf === 'H4' ? agg(bars, 14400) : tf === 'W1' ? aggWeek(bars) : tf === 'MN' ? aggMonth(bars) : bars;
+const rawTime = (a, b) => a.time - b.time;
+async function pool(jobs, n, cancel, gap) {
+  const out = new Array(jobs.length).fill(null); let i = 0;
+  await Promise.all(Array.from({ length: n }, async () => {
+    while (i < jobs.length && !cancel()) {
+      const idx = i++;
+      for (let k = 0; k < 5 && !cancel(); k++) { try { out[idx] = await jobs[idx](); break; } catch (e) { await new Promise(r => setTimeout(r, 800 * (k + 1))); } }
+      await new Promise(r => setTimeout(r, gap || 0));
+    }
+  }));
+  return out;
 }
-async function krCandles(pair, tf) {
-  const iv = { M1: 1, M5: 5, M15: 15, M30: 30, H1: 60, H4: 240, D1: 1440, W1: 10080, MN: 21600 }[tf];
+// Coinbase: max 300 candles per request; page by start/end windows (4 in parallel).
+async function cbRaw(id, tf, need, before, cancel) {
+  const g = CB_GRAN[tf], url = 'https://api.exchange.coinbase.com/products/' + id + '/candles?granularity=' + g;
+  const conv = j => j.map(a => ({ time: a[0], low: a[1], high: a[2], open: a[3], close: a[4] }));
+  if (!need) return { bars: conv(await getJSON(url, 10000)), done: false };
+  const nWin = Math.ceil(need / 300), jobs = [];
+  for (let i = 0; i < nWin; i++) {
+    const end = before - g - i * 300 * g, start = end - 299 * g;
+    jobs.push(() => getJSON(url + '&start=' + start + '&end=' + end, 10000).then(conv, e => { if (/http 400/.test(String(e && e.message))) return []; throw e; }));  // 400 = window is before the product existed
+  }
+  let res = await pool(jobs, 2, cancel, 250);
+  if (!cancel() && res.some(r => !r)) { await new Promise(r => setTimeout(r, 2000)); const again = await pool(jobs.map((j, i) => res[i] ? () => Promise.resolve(res[i]) : j), 1, cancel, 400); res = again; }
+  const bars = []; let failed = 0; res.forEach(r => r ? bars.push(...r) : failed++);
+  return { bars, done: !cancel() && !failed, failed };
+}
+// Kraken OHLC: hard cap of the 720 most recent bars per interval (no way to page older), so one request is all there is.
+async function krRaw(pair, tf) {
+  const iv = { M1: 1, M5: 5, M15: 15, M30: 30, H1: 60, H4: 240, D1: 1440, W1: 10080, MN: 10080 }[tf];
   const j = await getJSON('https://api.kraken.com/0/public/OHLC?pair=' + pair + '&interval=' + iv, 10000);
   const k = Object.keys(j.result).find(x => x !== 'last');
-  return j.result[k].map(a => ({ time: +a[0], open: +a[1], high: +a[2], low: +a[3], close: +a[4] }));
+  return { bars: j.result[k].map(a => ({ time: +a[0], open: +a[1], high: +a[2], low: +a[3], close: +a[4] })), done: true, capped: true };
 }
 const BIV = { M1: '1m', M5: '5m', M15: '15m', M30: '30m', H1: '1h', H4: '4h', D1: '1d', W1: '1w', MN: '1M' };
-async function bnCandles(base, sym, tf, mult) {
-  const j = await getJSON(base + '?symbol=' + sym + '&interval=' + BIV[tf] + '&limit=500', 10000);
-  return j.map(a => ({ time: Math.floor(a[0] / 1000), open: +a[1] * mult, high: +a[2] * mult, low: +a[3] * mult, close: +a[4] * mult }));
+// Binance klines: 1500 (futures) / 1000 (spot) per request, paged back with endTime until the listing date.
+async function bnRaw(base, sym, tf, mult, need, before, cancel, lim) {
+  const conv = j => j.map(a => ({ time: Math.floor(a[0] / 1000), open: +a[1] * mult, high: +a[2] * mult, low: +a[3] * mult, close: +a[4] * mult }));
+  const url = base + '?symbol=' + sym + '&interval=' + BIV[tf] + '&limit=' + lim;
+  if (!need) return { bars: conv(await getJSON(url, 10000)), done: false };
+  let out = [], end = before * 1000 - 1, done = false;
+  while (out.length < need && !cancel()) {
+    const page = conv(await getJSON(url + '&endTime=' + end, 10000));
+    if (!page.length) { done = true; break; }
+    out = page.concat(out); end = page[0].time * 1000 - 1;
+    if (page.length < lim) { done = true; break; }
+  }
+  return { bars: out, done: done || out.length >= need };
 }
-async function jpyCandles(tf) {
+async function jpyRaw(tf, need, before, cancel) {
   const S = 'https://api.binance.com/api/v3/klines';
-  const [a, b] = await Promise.all([bnCandles(S, 'BTCJPY', tf, 1), bnCandles(S, 'BTCUSDT', tf, 1)]);
-  const mb = {}; b.forEach(x => mb[x.time] = x);
-  return a.filter(x => mb[x.time]).map(x => { const u = mb[x.time], o = x.open / u.open, c = x.close / u.close; return { time: x.time, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c) }; });
+  const [a, b] = await Promise.all([bnRaw(S, 'BTCJPY', tf, 1, need, before, cancel, 1000), bnRaw(S, 'BTCUSDT', tf, 1, need, before, cancel, 1000)]);
+  const mb = {}; b.bars.forEach(x => mb[x.time] = x);
+  const bars = a.bars.filter(x => mb[x.time]).map(x => { const u = mb[x.time], o = x.open / u.open, c = x.close / u.close; return { time: x.time, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c) }; });
+  return { bars, done: a.done && b.done };
 }
 const FUT = 'https://fapi.binance.com/fapi/v1/klines';
-async function fetchBars(sym, tf) {
-  const sp = SPEC[sym]; let bars, src;
-  if (sp.kind === 'crypto') { bars = await cbCandles(CB_IDS[sym], tf); src = 'Coinbase'; }
-  else if (KMAP[sym]) { bars = await krCandles(sym, tf); src = 'Kraken'; }
-  else if (sym === 'USDJPY') { bars = await jpyCandles(tf); src = 'Binance BTCJPY÷BTCUSDT'; }
-  else if (sym === 'XAUUSD') { try { bars = await bnCandles(FUT, 'XAUUSDT', tf, 1); src = 'Binance gold perp'; } catch (e) { bars = await krCandles('PAXGUSD', tf); src = 'Kraken PAXG'; } }
-  else if (FUT_TICK[sym]) { bars = await bnCandles(FUT, FUT_TICK[sym], tf, futMult(sym)); src = futCandleSrc(sym); }
-  const d = sp.digits;
-  return { src, bars: bars.map(b => ({ time: b.time, open: rnd(b.open, d), high: rnd(b.high, d), low: rnd(b.low, d), close: rnd(b.close, d) })) };
+// fetchBars(sym, tf, need, before, cancel): need=0 -> newest page only; need>0 -> up to `need` RAW bars older than `before`.
+async function fetchBars(sym, tf, need, before, cancel) {
+  need = need || 0; before = before || 0; cancel = cancel || (() => false);
+  const sp = SPEC[sym]; let r, src, post = b => b;
+  const wantRaw = need;  // already in raw bars
+  if (sp.kind === 'crypto') { r = await cbRaw(CB_IDS[sym], tf, wantRaw, before, cancel); src = 'Coinbase'; post = b => cbPost(tf, b); }
+  else if (KMAP[sym]) { r = await krRaw(sym, tf); src = 'Kraken'; if (tf === 'MN') post = aggMonth; }
+  else if (sym === 'USDJPY') { r = await jpyRaw(tf, need, before, cancel); src = 'Binance BTCJPY÷BTCUSDT'; }
+  else if (sym === 'XAUUSD') {
+    try { r = await bnRaw(FUT, 'XAUUSDT', tf, 1, need, before, cancel, 1500); src = 'Binance gold perp'; }
+    catch (e) { if (need) throw e; r = await krRaw('PAXGUSD', tf); src = 'Kraken PAXG'; if (tf === 'MN') post = aggMonth; }
+  }
+  else if (FUT_TICK[sym]) { r = await bnRaw(FUT, FUT_TICK[sym], tf, futMult(sym), need, before, cancel, 1500); src = futCandleSrc(sym); }
+  else throw new Error('no candle source for ' + sym);
+  const d = sp.digits, post0 = post;
+  // Sanity clamp for bad prints in thin/old history (e.g. a one-off 0.12 low on a ~$300 BTC bar): wicks can't sit absurdly far outside the body.
+  const dn = sp.kind === 'fx' ? 0.94 : sp.kind === 'metal' ? 0.8 : 0.5, up = sp.kind === 'fx' ? 1.06 : sp.kind === 'metal' ? 1.2 : 2;
+  post = bars => post0(bars).map(b => { const lo = Math.min(b.open, b.close), hi = Math.max(b.open, b.close);
+    return { time: b.time, open: rnd(b.open, d), high: rnd(Math.min(b.high, hi * up), d), low: rnd(Math.max(b.low, lo * dn), d), close: rnd(b.close, d) }; });
+  return { src, raw: r.bars, post, done: !!r.done, capped: !!r.capped, failed: r.failed || 0 };
 }
-const CC = {};
-const CDL_PREFIX = 'larptrader.cdl.v1.', CDL_MAX = 400, CDL_BUDGET = 2800000;
+async function fetchBarsFinal(sym, tf) { const r = await fetchBars(sym, tf); return { src: r.src, bars: r.post(r.raw.slice().sort(rawTime)) }; }
+const CC = {}, FULL = {};
+let activeKey = '';
+const CDL_PREFIX = 'larptrader.cdl.v2.', CDL_MAX = 600, CDL_BUDGET = 2800000;
+try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith('larptrader.cdl.v1.')) localStorage.removeItem(k); } } catch (e) {}
 const cdlKey = (sym, tf) => CDL_PREFIX + sym + '.' + tf;
 function cacheGet(sym, tf) {
   try {
@@ -429,7 +480,9 @@ function evictCdl(need) {
     try { localStorage.removeItem(r.k); used -= r.n; } catch (e) {}
   }
 }
+const cacheT = {};
 function cacheSet(sym, tf, v) {
+  const key = sym + tf; if (Date.now() - (cacheT[key] || 0) < 60000) return; cacheT[key] = Date.now();
   try {
     const slim = { sym, tf, src: v.src, t: Date.now(), candles: (v.candles || []).slice(-CDL_MAX) };
     const raw = JSON.stringify(slim);
@@ -439,21 +492,60 @@ function cacheSet(sym, tf, v) {
     try { evictCdl(500000); localStorage.setItem(cdlKey(sym, tf), JSON.stringify({ sym, tf, src: v.src, t: Date.now(), candles: (v.candles || []).slice(-200) })); } catch (e2) {}
   }
 }
-async function fetchCandlesNet(sym, tf) {
-  const r = await fetchBars(sym, tf);
-  const v = { sym, tf, src: r.src, candles: r.bars.slice(-CDL_MAX), cached: false };
-  CC[sym + tf] = { t: Date.now(), v };
-  cacheSet(sym, tf, v);
-  return v;
+function mergeRaw(F, raw) {
+  const m = new Map(); F.raw.forEach(b => m.set(b.time, b)); raw.forEach(b => m.set(b.time, b));
+  F.raw = [...m.values()].sort(rawTime);
+}
+function snapshot(F, sym, tf) {
+  const candles = F.post ? F.post(F.raw) : [];
+  return { sym, tf, src: F.src, candles, cached: false, deep: F.deep, loading: !!F.busy, capped: F.capped, oldest: candles.length ? candles[0].time : null, want: WANT[tf] };
+}
+function publish(F, sym, tf) {
+  const v = snapshot(F, sym, tf); CC[sym + tf] = { t: Date.now(), v }; cacheSet(sym, tf, v);
+  if (candlesHook) try { candlesHook(v); } catch (e) {} return v;
+}
+// Older pages in the background. Stops quietly when the chart moves to another symbol/timeframe (partial pages are kept).
+async function backfill(sym, tf, F) {
+  const key = sym + tf; if (F.busy || F.deep) return; F.busy = true;
+  try {
+    for (let pass = 0; pass < 6 && !F.deep && activeKey === key; pass++) {
+      const have = F.raw.length, need = Math.max(0, WANT[tf] * (CB_RATIO[tf] || 1) - have);
+      if (need <= 0) { F.deep = true; break; }
+      const r = await fetchBars(sym, tf, need, F.raw[0].time, () => activeKey !== key);
+      F.post = r.post; if (r.raw.length) mergeRaw(F, r.raw); if (window.LT_DEBUG) console.log('backfill', key, pass, 'need', need, 'got', r.raw.length, 'done', r.done, 'failed', r.failed, 'have', F.raw.length);
+      if (activeKey !== key) break;
+      if (r.done || r.capped || !r.raw.length) { F.deep = true; F.capped = r.capped || r.done; }
+      else if (r.failed) { await new Promise(res => setTimeout(res, 1500)); }
+    }
+  } catch (e) { F.err = String(e && e.message || e); }
+  F.busy = false; if (F.raw.length && activeKey === key) publish(F, sym, tf);
 }
 async function candles(sym, tf) {
-  const key = sym + tf, hit = CC[key], ttl = (tf === 'M1' || tf === 'M5') ? 10000 : 20000;
-  if (hit && Date.now() - hit.t < ttl) return hit.v;
-  const cached = cacheGet(sym, tf);
-  const net = fetchCandlesNet(sym, tf).then(v => { if (candlesHook) try { candlesHook(v); } catch (e) {} return v; });
-  if (cached) { net.catch(() => {}); return cached; }
-  try { return await net; }
-  catch (e) { return cached || { error: 'no data from feed right now', candles: [], sym, tf }; }
+  const key = sym + tf; activeKey = key;
+  const hit = CC[key], ttl = (tf === 'M1' || tf === 'M5') ? 10000 : 20000;
+  let F = FULL[key];
+  if (hit && Date.now() - hit.t < ttl) { if (F && !F.deep && !F.busy) backfill(sym, tf, F); return hit.v; }
+  if (!F) F = FULL[key] = { raw: [], post: null, src: '', deep: false, busy: false, capped: false, inflight: null };
+  const had = F.raw.length > 0, cached = had ? null : cacheGet(sym, tf);
+  if (!F.inflight) {
+    F.inflight = (async () => {
+      try {
+        const r = await fetchBars(sym, tf);                              // newest page only
+        F.post = r.post; F.src = r.src; mergeRaw(F, r.raw);
+        if (r.capped) { F.deep = true; F.capped = true; }
+        const v = snapshot(F, sym, tf); CC[key] = { t: Date.now(), v }; cacheSet(sym, tf, v);
+        return v;
+      } finally { F.inflight = null; }
+    })();
+    F.inflight.then(v => {
+      if ((had || cached) && candlesHook) try { candlesHook(v); } catch (e) {}
+      if (!F.deep && !F.busy) backfill(sym, tf, F);
+    }, () => {});
+  }
+  if (had) return snapshot(F, sym, tf);
+  if (cached) return cached;
+  try { return await F.inflight; }
+  catch (e) { return { error: 'no data from feed right now', candles: [], sym, tf }; }
 }
 let candlesHook = null;
 
@@ -466,7 +558,7 @@ async function catchUp() {
   const tf = age <= 3.5 * 3600 ? 'M1' : age <= 20 * 3600 ? 'M5' : age <= 60 * 3600 ? 'M15' : age <= 9 * 86400 ? 'H1' : age <= 30 * 86400 ? 'H4' : 'D1';
   const closed = [];
   for (const sym of [...new Set(ST.positions.map(p => p.symbol))]) {
-    let r; try { r = await fetchBars(sym, tf); } catch (e) { continue; }
+    let r; try { r = await fetchBarsFinal(sym, tf); } catch (e) { continue; }
     const half = spreadOf(SPEC[sym]) / 2, d = SPEC[sym].digits;
     for (const b of r.bars) {
       for (const p of ST.positions.filter(x => x.symbol === sym)) {

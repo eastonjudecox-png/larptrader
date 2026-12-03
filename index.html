@@ -116,6 +116,9 @@ html.dark .btn.gray{background:#3a3a3c;color:#fff}
 .pills::-webkit-scrollbar{display:none}
 .pill{border:0;background:transparent;color:var(--txt);border-radius:0;padding:8px 12px;font-size:13px;font-weight:500;white-space:nowrap}
 .pill.on{color:var(--blue);font-weight:600}
+.rtabs{overflow:hidden}
+.rtabs .pill{flex:1;text-align:center;padding:8px 4px;font-size:14px}
+.rtabs .pill.on{box-shadow:inset 0 -2px 0 var(--blue)}
 .ctools{display:flex;align-items:center;justify-content:space-between;padding:0 8px;background:var(--bg);border-bottom:.5px solid var(--line);min-height:40px}
 .ctools .cicons{display:flex;align-items:center;gap:2px}
 .ctools button{border:0;background:transparent;color:var(--txt);border-radius:0;padding:7px 10px;font-size:17px;font-weight:600;min-height:36px;display:flex;align-items:center}
@@ -269,6 +272,7 @@ html.dark .oclick .ovol{background:#2c2c2e}
       </div>
       <button type="button" id="btn-ch-order" onclick="openOrder(curSym,null)" title="New order"><svg viewBox="0 0 28 20" aria-hidden="true"><rect x="1" y="3" width="13" height="14" rx="3" fill="#D04834"/><rect x="14" y="3" width="13" height="14" rx="3" fill="#3B82F6"/><rect x="13" y="3" width="2" height="14" fill="#3B82F6"/><rect x="13" y="3" width="1" height="14" fill="#D04834"/></svg></button>
     </div>
+    <div class="pills rtabs" id="rtabs"></div>
     <div class="pills" id="tfpills" style="display:none"></div>
     <div class="oclick">
       <button type="button" class="sell" onclick="openOrder(curSym,'sell')">SELL<span class="px" id="cbid">-</span></button>
@@ -801,13 +805,30 @@ function openPeriodMenu(){
 
 // -------- chart --------
 const TFS = ['M1','M5','M15','M30','H1','H4','D1','W1','MN'];
+// Range tabs: each picks a candle interval and a visible window. "All" = every bar the source has (weekly; daily for the short-history proxies).
+const RANGES = [['1D','1D','M5',288],['1W','1W','H1',168],['1M','1M','H4',182],['3M','3M','D1',92],['ALL','All','W1',0]];
+const RANGE_KEY = 'larptrader.range.v1', SHORT_HIST = ['US30','US500','NAS100','XAUUSD'];
+let curRange = null;
+try { const v = localStorage.getItem(RANGE_KEY); if (RANGES.some(r => r[0]===v)) curRange = v; } catch(e){}
+function saveRange(){ try { if (curRange) localStorage.setItem(RANGE_KEY, curRange); else localStorage.removeItem(RANGE_KEY); } catch(e){} }
+function rangeTf(id, sym){ const r = RANGES.find(x => x[0]===id); if (!r) return null; return (id==='ALL' && SHORT_HIST.includes(sym)) ? 'D1' : r[2]; }
+function rangeBars(){ const r = RANGES.find(x => x[0]===curRange); return r ? r[3] : 0; }
+let loadSeq = 0, lastWasCached = false;
+if (curRange) curTf = rangeTf(curRange, curSym);
+function setRange(id){
+  curRange = id; saveRange(); const tf = rangeTf(id, curSym); if (tf) curTf = tf;
+  $('tfpills').style.display = 'none'; pills(); loadChart(true);
+}
+function setTfManual(t){ curRange = null; saveRange(); curTf = t; $('tfpills').style.display = 'none'; pills(); loadChart(true); }
 const CANDLE_OPTS = () => {
   const anim = (window.LightweightCharts && LightweightCharts.LastPriceAnimationMode && LightweightCharts.LastPriceAnimationMode.Continuous) || 1;
   return {upColor:'#26A69A',borderUpColor:'#26A69A',wickUpColor:'#26A69A',downColor:'#D04834',borderDownColor:'#D04834',wickDownColor:'#D04834', lastPriceAnimation: anim};
 };
 function pills(){
+  if (curRange) curTf = rangeTf(curRange, curSym) || curTf;
   if ($('btn-tf')) $('btn-tf').textContent = curTf;
-  if ($('tfpills')) $('tfpills').innerHTML = TFS.map(t => `<button class="pill ${t===curTf?'on':''}" onclick="curTf='${t}';$('tfpills').style.display='none';pills();loadChart(true)">${t}</button>`).join('');
+  if ($('rtabs')) $('rtabs').innerHTML = RANGES.map(r => `<button type="button" class="pill ${r[0]===curRange?'on':''}" onclick="setRange('${r[0]}')">${r[1]}</button>`).join('');
+  if ($('tfpills')) $('tfpills').innerHTML = TFS.map(t => `<button class="pill ${t===curTf&&!curRange?'on':''}" onclick="setTfManual('${t}')">${t}</button>`).join('');
   updateSymTag();
 }
 function toggleTfMenu(){
@@ -843,9 +864,14 @@ function ensureChart(){
   const dark = prefs.theme==='dark';
   const LS = (window.LightweightCharts && LightweightCharts.LineStyle) ? LightweightCharts.LineStyle.Dotted : 1;
   const LD = (window.LightweightCharts && LightweightCharts.LineStyle) ? LightweightCharts.LineStyle.Dashed : 2;
-  const tickFmt = t => {
+  const tickFmt = (t, type) => {
     const d = new Date((typeof t==='number'?t:t.timestamp||t)*1000);
     const mon = d.toLocaleString([], {month:'short'});
+    if (curTf==='D1' || curTf==='W1' || curTf==='MN') {      // daily and longer: dates only, with the year once it matters
+      if (type===0) return String(d.getFullYear());
+      if (type===1) return mon + (curTf==='D1' ? '' : ' ' + d.getFullYear());
+      return d.getDate() + ' ' + mon + (curTf==='D1' ? '' : ' ' + d.getFullYear());
+    }
     return d.getDate() + ' ' + mon + ' ' + fmt12(d);
   };
   const fontFam = '-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif';
@@ -928,11 +954,16 @@ function fitLevelPrices(candles){
   if (!chart) return;
   try { chart.priceScale('right').applyOptions({ autoScale: true, scaleMargins: { top: 0.12, bottom: 0.18 } }); } catch(e){}
 }
+function logScaleWanted(c){
+  if (curRange !== 'ALL' || !c || !c.length) return false;
+  let lo = Infinity, hi = 0; c.forEach(b => { if (b.low < lo) lo = b.low; if (b.high > hi) hi = b.high; });
+  return lo > 0 && hi / lo > 15;
+}
 function snapToPrice(candles){
   if (!chart) return;
   const n = (candles||[]).length;
-  try { chart.priceScale('right').applyOptions({ autoScale: true, scaleMargins: { top: 0.12, bottom: 0.18 } }); } catch(e){}
-  if (n) chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 80), to: n + 4 });
+  try { chart.priceScale('right').applyOptions({ autoScale: true, mode: logScaleWanted(candles) ? 1 : 0, scaleMargins: { top: 0.12, bottom: 0.18 } }); } catch(e){}
+  if (n) { const rb = curRange ? rangeBars() : ({W1:260, MN:120, D1:130}[curTf] || 80); chart.timeScale().setVisibleLogicalRange({ from: (curRange && !rb) ? -1 : Math.max(0, n - (rb || n)), to: n + 4 }); }
   requestAnimationFrame(() => {
     try {
       chart.priceScale('right').applyOptions({ autoScale: true });
@@ -951,7 +982,14 @@ function applyCandleData(r, snap){
   lastCdlSrc = r.src || lastCdlSrc || '';
   const viewed = viewCandles(curSym, rawChartCandles);
   let keepRange = null;
-  if (!snap) { try { keepRange = chart.timeScale().getVisibleLogicalRange(); } catch(e){} }
+  if (!snap) {
+    try { keepRange = chart.timeScale().getVisibleLogicalRange(); } catch(e){}
+    // older history prepended in the background: slide the logical range so the same candles stay on screen
+    if (keepRange && overlayCandles.length && viewed.length) {
+      const t0 = overlayCandles[0].time, k = viewed.findIndex(b => b.time >= t0);
+      if (k > 0) keepRange = { from: keepRange.from + k, to: keepRange.to + k };
+    }
+  }
   series.setData(viewed);
   if (keepRange) { try { chart.timeScale().setVisibleLogicalRange(keepRange); } catch(e){} }
   lastBar = viewed.length ? {...viewed[viewed.length-1]} : null;
@@ -962,7 +1000,8 @@ function applyCandleData(r, snap){
   if (snap) snapToPrice(viewed);
   scheduleOverlay();
   lastChartKey = curSym+curTf;
-  const tag = r.cached ? 'cached · updating…' : `${(r.candles||[]).length} · ${r.src||''}`;
+  const since = (r.candles && r.candles.length) ? ' · since ' + new Date(r.candles[0].time*1000).toLocaleDateString([], {year:'numeric', month:'short', day:'numeric'}) : '';
+  const tag = r.cached ? 'cached · updating…' : `${(r.candles||[]).length} candles · ${r.src||''}${since}${(r.deep===false)?' · loading older history…':''}`;
   $('cnote').textContent = r.error ? r.error : `${curSym} ${curTf} · ${tag}${pxConverts(curSym)?' · CAD @ '+pxRate().toFixed(4):''}`;
   updateBALines();
   updateOhlc();
@@ -1247,20 +1286,22 @@ async function loadChart(reset){
   updateSymTag();
   ensureChart();
   if (LT.setFocusSymbol) LT.setFocusSymbol(curSym);
-  const key = curSym+curTf;
+  const key = curSym+curTf, seq = ++loadSeq;
   const snap = reset || key !== lastChartKey;
   if (snap) $('cnote').textContent = 'Loading ' + curSym + ' ' + curTf + '…';
   let r;
   try { r = await api(`/api/candles?sym=${curSym}&tf=${curTf}`); }
   catch(e) { $('cnote').textContent = 'Reconnecting… chart will reload'; setTimeout(() => { if (tab==='charts' && key===curSym+curTf) loadChart(reset); }, 3000); return; }
-  if (key !== curSym+curTf) return;
+  if (key !== curSym+curTf || seq !== loadSeq) return;     // a newer range/symbol was picked while this was loading: drop the stale response
+  lastWasCached = !!r.cached;
   applyCandleData(r, snap);
 }
 if (LT.onCandles) LT.onCandles(v => {
   if (!v || v.sym !== curSym || v.tf !== curTf || tab !== 'charts') return;
+  const wasCached = lastWasCached; lastWasCached = false;
   applyCandleData(v, false);
-  // if this is the first network fill after a cache draw of a different scale, snap once
-  snapToPrice(v.candles);
+  // first network fill after a cache draw snaps once; "All" re-fits as older history arrives
+  if (wasCached || (curRange === 'ALL' && !rangeBars())) snapToPrice(v.candles);
 });
 
 // rAF-buffered live candle + 100ms ease; paused when hidden
