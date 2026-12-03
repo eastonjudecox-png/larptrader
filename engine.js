@@ -41,6 +41,20 @@ function notionalAcct(sp, lots, px) {
   return acctCcy() === 'USD' ? usd : usd * usdCad();
 }
 const marginAcct = (sp, lots, px, lev) => notionalAcct(sp, lots, px) / lev;
+// Margin used for a position or closed deal: stored value if present, otherwise
+// lots × contract × open price / leverage (USD-base pairs skip the price, matching notionalAcct), in account currency.
+function marginUsed(p) {
+  if (p && p.margin != null && isFinite(+p.margin) && +p.margin > 0) return +p.margin;
+  const sp = p && SPEC[p.symbol];
+  if (!sp || !(p.lots > 0) || !(p.open_price > 0)) return null;
+  const m = marginAcct(sp, p.lots, p.open_price, posLeverage(p));
+  return (m > 0) ? m : null;
+}
+function pnlPct(p, profit) {
+  const m = marginUsed(p), pnl = (profit != null) ? +profit : (p && p.profit);
+  if (!(m > 0) || pnl == null || !isFinite(pnl)) return null;
+  return 100 * pnl / m;
+}
 function clampLev(L, fallback) {
   const n = Math.round(+L);
   if (isFinite(n) && n >= 1 && n <= 100) return n;
@@ -298,6 +312,7 @@ function openPos(sym, side, lots, sl, tp, mid, t, mode, lev) {
   const sp = SPEC[sym], [bid, ask] = bidAsk(sp, mid), price = side === 'buy' ? ask : bid, d = sp.digits;
   const leverage = (lev != null) ? lev : ST.leverage;
   const p = { ticket: ST.next_ticket, symbol: sym, side, lots, open_time: t, open_price: price, sl: rnd(sl, d), tp: rnd(tp, d), mode, last_mid: mid, leverage };
+  p.margin = rnd(marginAcct(sp, lots, price, leverage), 2);
   p.liq_price = liqPriceFor(p);
   ST.next_ticket++; ST.positions.push(p); save(); return p;
 }
@@ -306,7 +321,8 @@ function closePos(p, price, t, why) {
   ST.balance = rnd(ST.balance + pnl, 2);
   ST.positions.splice(ST.positions.indexOf(p), 1);
   const deal = {}; ['ticket', 'symbol', 'side', 'lots', 'open_time', 'open_price', 'sl', 'tp', 'mode', 'leverage'].forEach(k => deal[k] = p[k]);
-  Object.assign(deal, { close_time: t, close_price: price, profit: pnl, exit: why });
+  const margin = rnd((p.margin != null && p.margin > 0) ? p.margin : marginAcct(sp, p.lots, p.open_price, posLeverage(p)), 2);
+  Object.assign(deal, { close_time: t, close_price: price, profit: pnl, exit: why, margin });
   ST.history.push(deal); save(); return deal;
 }
 // tick-level SL/TP on live prices
@@ -592,7 +608,7 @@ window.addEventListener('pagehide', stamp);
 // ---------------- the "API" the UI talks to ----------------
 const quotesCopy = () => { const o = {}; SYMS.forEach(s => { const q = Q[s], c = {}; for (const k in q) if (k[0] !== '_') c[k] = q[k]; o[s] = c; }); return o; };
 const closedPL = () => rnd(ST.history.reduce((a, x) => a + x.profit, 0), 2);
-const posView = () => ST.positions.map(p => ({ ticket: p.ticket, symbol: p.symbol, side: p.side, lots: p.lots, open_price: p.open_price, current: p.current, sl: p.sl, tp: p.tp, profit: p.profit, mode: p.mode, open_time: p.open_time, leverage: posLeverage(p), liq_price: (p.liq_price != null ? p.liq_price : liqPriceFor(p)) }));
+const posView = () => ST.positions.map(p => ({ ticket: p.ticket, symbol: p.symbol, side: p.side, lots: p.lots, open_price: p.open_price, current: p.current, sl: p.sl, tp: p.tp, profit: p.profit, mode: p.mode, open_time: p.open_time, leverage: posLeverage(p), margin: marginUsed(p), pnl_pct: pnlPct(p, p.profit), liq_price: (p.liq_price != null ? p.liq_price : liqPriceFor(p)) }));
 function livePayload() { const m = metrics(mids()); return { quotes: quotesCopy(), quotes_time: qTime, metrics: m, positions: posView(), feed_age: (Date.now() - lastAnyTick) / 1000, save_failed: saveFail }; }
 function fail(msg) { return { ok: false, error: msg }; }
 async function api(path, body) {
@@ -732,7 +748,7 @@ function testPut(sym, mid) {
 }
 const LT = { api, subscribe: f => subs.push(f), exportState, importState, config: CFG, onNotice: null, symbols: SYMS,
   onTick: f => { tickHook = f; }, onCandles: f => { candlesHook = f; }, setFocusSymbol,
-  marginAcct, notionalAcct, profitAcct, liqPrice, liqPriceFor, amountToLots, posLeverage, testPut, feedStat: FEED_STAT, usdCad };
+  marginAcct, notionalAcct, profitAcct, marginUsed, pnlPct, liqPrice, liqPriceFor, amountToLots, posLeverage, testPut, feedStat: FEED_STAT, usdCad };
 window.LT = LT;
 startFeeds();
 setTimeout(catchUp, 2500);

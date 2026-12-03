@@ -95,12 +95,13 @@ nav button.on{color:var(--blue)}
 .sec{background:var(--bg2);color:var(--txt);font-size:15px;padding:7px 16px;font-weight:600}
 .pos{padding:8px 16px;border-bottom:.5px solid var(--line);background:var(--card);display:block}
 .pos{position:relative;padding:9px 16px;border-bottom:.5px solid var(--line);background:var(--card)}
-.pos .body{padding-right:120px}
+.pos .body{padding-right:150px}
 .pos .t{display:flex;align-items:baseline;gap:6px}
 .pos .t b{font-size:17px;font-weight:700;letter-spacing:0}
 .pos .t .side{font-size:16px;font-weight:700;letter-spacing:0}
 .pos .s{color:var(--gray);font-size:13px;margin-top:1px;font-variant-numeric:tabular-nums}
-.pos .pl{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-family:var(--font-cond);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}
+.pos .pl{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-family:var(--font-cond);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0;display:flex;flex-direction:column;align-items:flex-end;line-height:1.05}
+.pos .pl .pct{font-size:12px;font-weight:600;letter-spacing:0;margin-top:1px;opacity:.92}
 .pos .acts{display:none;margin-top:8px;flex-direction:column;gap:8px}
 .pos.open .acts{display:flex}
 .btn{border:0;border-radius:10px;padding:11px 14px;font-size:15px;font-weight:600;color:#fff;background:var(--blue)}
@@ -621,6 +622,26 @@ function quoteRow(s){
     <div class="px"><div class="big ${ac}">${pipette(pxView(s,q.ask),q.digits)}</div>${simple?'':`<small>H: ${hi}</small>`}</div></div></div>`;
 }
 function plClass(x){ return x < 0 ? 'dn' : (x > 0 ? 'up' : ''); }
+function dealMargin(p){
+  if (LT && LT.marginUsed) return LT.marginUsed(p);
+  if (p && p.margin != null && +p.margin > 0) return +p.margin;
+  return null;
+}
+function pnlPctOf(p, profit){
+  if (LT && LT.pnlPct) return LT.pnlPct(p, profit);
+  const m = dealMargin(p), pnl = (profit != null) ? +profit : (p && p.profit);
+  if (!(m > 0) || pnl == null || !isFinite(pnl)) return null;
+  return 100 * pnl / m;
+}
+function fmtPnlPct(p, profit){
+  const pct = pnlPctOf(p, profit);
+  if (pct == null || !isFinite(pct)) return '';
+  return `<small class="pct">${(pct>0?'+':'') + pct.toFixed(1)}%</small>`;
+}
+function plHtml(p, profit, asMoney){
+  const pnl = (profit != null) ? profit : (p && p.profit);
+  return `<span class="pl ${plClass(pnl)}">${asMoney ? money(pnl) : fmt(pnl)}${fmtPnlPct(p, pnl)}</span>`;
+}
 function renderTradeLive(){
   const Q = S.quotes;
   const cq = Q[curSym] || {};
@@ -650,7 +671,7 @@ function renderTradeLive(){
         <div class="t"><b>${p.symbol}</b><span class="side ${p.side==='buy'?'up':'dn'}">${p.side} ${lots}</span></div>
         <div class="s">${fmtPx(p.symbol,p.open_price)} → ${fmtPx(p.symbol,cur)}${pxConverts(p.symbol)?' CAD':''}</div>
       </div>
-      <span class="pl ${plClass(p.profit)}">${fmt(p.profit)}</span>
+      ${plHtml(p, p.profit, false)}
       <div class="acts">
         <div class="s" style="margin:6px 0">S/L ${fmtPx(p.symbol,p.sl)}  T/P ${fmtPx(p.symbol,p.tp)}  ${levTxt(p.leverage)}  Liq ${p.liq_price!=null?fmtPx(p.symbol,p.liq_price):'—'}  #${p.ticket}</div>
         <button class="btn red wide" onclick="event.stopPropagation();closePos(${p.ticket})">Close position at market</button>
@@ -690,28 +711,28 @@ function renderFull(){
   } else if (histTab === 'orders') {
     list.forEach(x => {
       const d = (Q[x.symbol]||{}).digits ?? 5;
-      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="muted">Filled</span></div>
-        <div class="s"><span>${fmtPx(x.symbol,x.open_price)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
-      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="muted">Filled</span></div>
-        <div class="s"><span>${fmtPx(x.symbol,x.close_price)} · ${x.exit||''}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
+      rows.push(`<div class="pos"><div class="body"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="muted">Filled</span></div>
+        <div class="s"><span>${fmtPx(x.symbol,x.open_price)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div></div>`);
+      rows.push(`<div class="pos"><div class="body"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="muted">Filled</span></div>
+        <div class="s"><span>${fmtPx(x.symbol,x.close_price)} · ${x.exit||''}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div></div>`);
     });
     $('deals').innerHTML = rows.join('');
   } else if (histTab === 'deals') {
     list.forEach(x => {
       const d = (Q[x.symbol]||{}).digits ?? 5;
-      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">in ${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl">0.00</span></div>
-        <div class="s"><span>${fmtPx(x.symbol,x.open_price)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div>`);
+      rows.push(`<div class="pos"><div class="body"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">in ${x.side} ${x.lots.toFixed(2)}</span></b></div>
+        <div class="s"><span>${fmtPx(x.symbol,x.open_price)}</span><span>#${x.ticket} · ${dt(x.open_time)}</span></div></div><span class="pl">0.00</span></div>`);
       const sl = /SL/i.test(x.exit||''), tp = /TP/i.test(x.exit||'');
-      rows.push(`<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">out ${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b><span class="pl ${plClass(x.profit)}">${money(x.profit)}</span></div>
-        <div class="s"><span>${fmtPx(x.symbol,x.close_price)}${sl?' · SL':tp?' · TP':''}${x.exit==='Liquidated'?' · Liquidated':''} · ${levTxt(x.leverage)}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>`);
+      rows.push(`<div class="pos"><div class="body"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'dn':'up'}">out ${x.side==='buy'?'sell':'buy'} ${x.lots.toFixed(2)}</span></b></div>
+        <div class="s"><span>${fmtPx(x.symbol,x.close_price)}${sl?' · SL':tp?' · TP':''}${x.exit==='Liquidated'?' · Liquidated':''} · ${levTxt(x.leverage)}</span><span>#${x.ticket} · ${dt(x.close_time)}</span></div></div>${plHtml(x, x.profit, true)}</div>`);
     });
     $('deals').innerHTML = rows.join('');
   } else {
     $('deals').innerHTML = list.map(x => {
       const d = (Q[x.symbol]||{}).digits ?? 5;
-      return `<div class="pos"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b><span class="pl ${plClass(x.profit)}">${money(x.profit)}</span></div>
+      return `<div class="pos"><div class="body"><div class="t"><b>${x.symbol}, <span class="${x.side==='buy'?'up':'dn'}">${x.side} ${x.lots.toFixed(2)}</span></b></div>
         <div class="s"><span>${fmtPx(x.symbol,x.open_price)} → ${fmtPx(x.symbol,x.close_price)}</span><span>${levTxt(x.leverage)}${x.exit?' · '+x.exit:''}${x.mode==='manual' && x.exit!=='manual'?' · manual':''}</span></div>
-        <div class="s"><span>#${x.ticket}</span><span>${dt(x.close_time)}</span></div></div>`;
+        <div class="s"><span>#${x.ticket}</span><span>${dt(x.close_time)}</span></div></div>${plHtml(x, x.profit, true)}</div>`;
     }).join('');
   }
   if (histTab === 'orders') {
